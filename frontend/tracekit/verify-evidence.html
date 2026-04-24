@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TraceKit - Verify Evidence</title>
+
+  <style>
+    :root{
+      --bg:#0b1020;
+      --panel:#0f1730;
+      --card:#101b36;
+      --text:#eaf0ff;
+      --muted:#a9b6d6;
+      --line:rgba(255,255,255,.10);
+      --primary:#5b8cff;
+      --ok:#39d98a;
+      --warn:#ffc542;
+      --danger:#ff5b6b;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      color:var(--text);
+      background:
+        radial-gradient(1200px 600px at 25% -10%, rgba(91,140,255,.25), transparent),
+        radial-gradient(900px 500px at 95% 10%, rgba(57,217,138,.18), transparent),
+        var(--bg);
+    }
+    a{color:inherit;text-decoration:none}
+
+    /* Layout */
+    .app{min-height:100vh; display:flex;}
+    .sidebar{
+      width: 280px;
+      background: rgba(15,23,48,.60);
+      backdrop-filter: blur(10px);
+      border-right: 1px solid var(--line);
+      padding: 18px;
+      position: fixed;
+      left:0; top:0; bottom:0;
+      transition: transform .25s ease;
+      z-index: 40;
+      transform: translateX(0);
+    }
+    .sidebar.closed{ transform: translateX(-105%); }
+
+    .overlay{
+      position: fixed;
+      inset:0;
+      background: rgba(0,0,0,.45);
+      z-index: 35;
+      display:none;
+    }
+    .overlay.show{display:block;}
+
+    .main{
+      flex: 1;
+      margin-left: 280px;
+      min-height:100vh;
+      display:flex;
+      flex-direction:column;
+      transition: margin-left .25s ease;
+    }
+    .main.full{ margin-left:0; }
+
+    /* Topbar */
+    .topbar{
+      position: sticky;
+      top:0;
+      z-index: 30;
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(11,16,32,.60);
+      backdrop-filter: blur(10px);
+    }
+    .leftTop{ display:flex; align-items:center; gap:12px; }
+    .crumb{font-size:12px; color: var(--muted)}
+    .title{font-size:16px; font-weight:900; margin:2px 0 0 0}
+
+    .menuBtn{
+      width: 44px; height: 44px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      cursor:pointer;
+      display:grid;
+      place-items:center;
+    }
+    .menuBtn:hover{background: rgba(255,255,255,.10)}
+    .burger{ width: 18px; display:flex; flex-direction:column; gap:4px; }
+    .burger span{ height:2px; background: rgba(234,240,255,.9); border-radius: 999px; display:block; }
+
+    .topActions{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+
+    .btn{
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:14px;
+      cursor:pointer;
+    }
+    .btn:hover{background: rgba(255,255,255,.10)}
+    .btn.primary{
+      border-color: rgba(91,140,255,.55);
+      background: rgba(91,140,255,.18);
+    }
+    .btn.ok{
+      border-color: rgba(57,217,138,.45);
+      background: rgba(57,217,138,.12);
+    }
+    .btn.warn{
+      border-color: rgba(255,197,66,.45);
+      background: rgba(255,197,66,.12);
+    }
+    .btn.danger{
+      border-color: rgba(255,91,107,.45);
+      background: rgba(255,91,107,.12);
+    }
+    .btn.sm{padding:8px 10px; border-radius:12px; font-size:12px}
+
+    .input{
+      background: rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.12);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:14px;
+      outline:none;
+      min-width: 280px;
+    }
+    .input::placeholder{color: rgba(234,240,255,.55)}
+
+    /* Sidebar */
+    .brand{display:flex; gap:12px; align-items:center; margin-bottom:18px}
+    .logo{
+      width:42px; height:42px;
+      border-radius:14px;
+      display:grid; place-items:center;
+      font-weight:900;
+      background: linear-gradient(135deg, rgba(91,140,255,.95), rgba(57,217,138,.75));
+      box-shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+    .brandTitle{font-weight:900}
+    .brandSub{font-size:12px; color: var(--muted)}
+    .nav{display:flex; flex-direction:column; gap:8px; margin-top:16px}
+    .nav a{
+      display:flex; gap:10px; align-items:center;
+      padding:10px 12px;
+      border-radius:14px;
+      color: var(--muted);
+      border: 1px solid transparent;
+    }
+    .nav a:hover{background: rgba(255,255,255,.05); color: var(--text)}
+    .nav a.active{
+      background: rgba(91,140,255,.12);
+      border-color: rgba(91,140,255,.35);
+      color: var(--text);
+    }
+
+    /* Content */
+    .content{
+      padding: 20px;
+      max-width: 1250px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .card{
+      background: rgba(16,27,54,.72);
+      border:1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: 0 10px 30px rgba(0,0,0,.35);
+      padding:16px;
+    }
+    .h2{font-size:20px; font-weight:900; margin:0}
+    .muted{color: var(--muted); font-size:13px; line-height:1.5}
+    .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;}
+
+    .note{
+      padding:12px;
+      border-radius:16px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.05);
+      color: var(--muted);
+      font-size:12px;
+      line-height:1.6;
+      margin-top:10px;
+    }
+    .note strong{color: var(--text)}
+
+    .table{
+      width:100%;
+      border:1px solid rgba(255,255,255,.10);
+      border-radius:16px;
+      overflow:auto;
+      background: rgba(255,255,255,.02);
+      margin-top: 12px;
+    }
+    .row{
+      display:grid;
+      grid-template-columns: 1.1fr 1.4fr .7fr 1fr 1fr 1.2fr;
+      gap:10px;
+      padding:12px 12px;
+      border-top:1px solid rgba(255,255,255,.08);
+      align-items:center;
+      font-size:13px;
+    }
+    .row.head{
+      border-top:none; color: var(--muted); font-size:12px;
+      background: rgba(255,255,255,.03);
+      position: sticky; top: 0; z-index: 2;
+    }
+    .actions{display:flex; gap:8px; flex-wrap:wrap}
+
+    .chip{
+      display:inline-flex;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      font-size:12px;
+      white-space:nowrap;
+    }
+    .chip.pending{border-color: rgba(255,197,66,.35); background: rgba(255,197,66,.12)}
+    .chip.verified{border-color: rgba(57,217,138,.35); background: rgba(57,217,138,.12)}
+    .chip.rejected{border-color: rgba(255,91,107,.35); background: rgba(255,91,107,.12)}
+
+    .pill{
+      display:inline-flex;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      font-size:12px;
+      color: var(--muted);
+    }
+
+    .empty{
+      padding:12px;
+      color: var(--muted);
+      font-size:13px;
+      display:none;
+    }
+
+    @media (max-width: 980px){
+      .main{margin-left:0}
+      .sidebar{transform: translateX(-105%);}
+      .sidebar.open{transform: translateX(0);}
+      .overlay.show{display:block;}
+      .input{min-width: 200px}
+      .row{grid-template-columns: 1fr 1.2fr .8fr 1fr 1fr; }
+      .row .actions{grid-column: 1 / -1}
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <aside id="sidebar" class="sidebar closed">
+      <div class="brand">
+        <div class="logo">T</div>
+        <div>
+          <div class="brandTitle">TraceKit</div>
+          <div class="brandSub">Crime Investigation</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <a href="dashboard.html">📊 Dashboard</a>
+        <a href="create-case.html">➕ Create Case</a>
+        <a href="cases.html">📁 Cases</a>
+        <a href="upload-evidence.html">📎 Upload Evidence</a>
+        <a class="active" href="verify-evidence.html">✅ Verify Evidence</a>
+        <a href="audit.html">📜 Audit Logs</a>
+        <a href="login.html" onclick="logout()">🚪 Logout</a>
+      </nav>
+
+      <div class="note">
+        <strong>Verification Queue:</strong> Review pending items carefully before verifying.
+        Verification ensures consistent documentation and traceability.
+      </div>
+    </aside>
+
+    <div id="overlay" class="overlay" onclick="closeSidebar()"></div>
+
+    <div id="main" class="main full">
+      <header class="topbar">
+        <div class="leftTop">
+          <button class="menuBtn" onclick="toggleSidebar()" aria-label="Toggle Menu">
+            <div class="burger"><span></span><span></span><span></span></div>
+          </button>
+          <div>
+            <div class="crumb">TraceKit / Verify Evidence</div>
+            <div class="title">Evidence Verification Queue</div>
+          </div>
+        </div>
+
+        <div class="topActions">
+          <input id="q" class="input" placeholder="Search by Case ID or Evidence Title..." />
+          <button class="btn primary" onclick="apply()">Search</button>
+          <button class="btn" onclick="clearSearch()">Clear</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:flex-start;">
+            <div>
+              <h2 class="h2">Pending Verification</h2>
+              <div class="muted" style="margin-top:6px;">
+                Items below are awaiting verification. You can verify or reject with one click.
+              </div>
+            </div>
+            <div class="pill" id="countPill">0 pending</div>
+          </div>
+
+          <div class="table">
+            <div class="row head">
+              <div>Case ID</div>
+              <div>Evidence Title</div>
+              <div>Type</div>
+              <div>Status</div>
+              <div>Hash</div>
+              <div>Actions</div>
+            </div>
+            <div id="rows"></div>
+          </div>
+
+          <div id="empty" class="empty">No pending evidence found.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const API_BASE = "http://localhost:8080";
+
+async function fetchJson(url, options={}){
+  const res = await fetch(url, options);
+  if(!res.ok){
+    throw new Error("Request failed");
+  }
+  return await res.json();
+}
+
+function statusChip(s){
+  if(s==="Verified") return `<span class="chip verified">Verified</span>`;
+  if(s==="Rejected") return `<span class="chip rejected">Rejected</span>`;
+  return `<span class="chip pending">Pending</span>`;
+}
+
+async function loadEvidence(){
+  try{
+    const data = await fetchJson(`${API_BASE}/api/evidence`);
+    const list = Array.isArray(data) ? data : (data.content || []);
+
+    render(list);
+  }catch(err){
+    console.error(err);
+  }
+}
+
+function render(list){
+  const rows = document.getElementById("rows");
+  const empty = document.getElementById("empty");
+  const countPill = document.getElementById("countPill");
+
+  rows.innerHTML = "";
+  countPill.innerText = `${list.length} items`;
+
+  if(!list.length){
+    empty.style.display = "block";
+    return;
+  }
+  empty.style.display = "none";
+
+  list.forEach(e=>{
+    const div = document.createElement("div");
+    div.className = "row";
+    div.innerHTML = `
+      <div class="mono">${e.caseId}</div>
+      <div>${e.fileName}</div>
+      <div>${e.type || "-"}</div>
+      <div>${statusChip(e.status)}</div>
+      <div class="mono">-</div>
+      <div class="actions">
+        <button class="btn sm ok" onclick="updateStatus(${e.evidenceId},'Verified')">Verify</button>
+        <button class="btn sm warn" onclick="updateStatus(${e.evidenceId},'Rejected')">Reject</button>
+        <button class="btn sm" onclick="openCase('${e.caseId}')">Open Case</button>
+      </div>
+    `;
+    rows.appendChild(div);
+  });
+}
+
+async function updateStatus(id, status){
+  try{
+    await fetchJson(`${API_BASE}/api/evidence/${id}/status?status=${status}`, {
+      method: "PUT"
+    });
+
+    loadEvidence();
+  }catch(err){
+    console.error(err);
+    alert("Failed to update status");
+  }
+}
+
+function openCase(caseId){
+  window.location.href = `case-detail.html?caseId=${encodeURIComponent(caseId)}`;
+}
+
+function clearSearch(){
+  document.getElementById("q").value = "";
+  loadEvidence();
+}
+
+/* Sidebar (same) */
+function isMobile(){ return window.matchMedia("(max-width: 980px)").matches; }
+function openSidebar(){
+  const sb = document.getElementById("sidebar");
+  const ov = document.getElementById("overlay");
+  sb.classList.remove("closed");
+  sb.classList.add("open");
+  ov.classList.add("show");
+}
+function closeSidebar(){
+  const sb = document.getElementById("sidebar");
+  const ov = document.getElementById("overlay");
+  sb.classList.add("closed");
+  sb.classList.remove("open");
+  ov.classList.remove("show");
+}
+function toggleSidebar(){
+  const sb = document.getElementById("sidebar");
+  if(sb.classList.contains("closed")) openSidebar();
+  else closeSidebar();
+}
+function initSidebar(){
+  if(isMobile()){
+    closeSidebar();
+  } else {
+    document.getElementById("sidebar").classList.remove("closed");
+  }
+}
+
+initSidebar();
+window.addEventListener("resize", initSidebar);
+
+/* INIT */
+loadEvidence();
+</script>
+
+</body>
+</html>

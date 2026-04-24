@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TraceKit - Generate Report</title>
+
+  <style>
+    :root{
+      --bg:#0b1020;
+      --panel:#0f1730;
+      --card:#101b36;
+      --text:#eaf0ff;
+      --muted:#a9b6d6;
+      --line:rgba(255,255,255,.10);
+      --primary:#5b8cff;
+      --ok:#39d98a;
+      --warn:#ffc542;
+      --danger:#ff5b6b;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      color:var(--text);
+      background:
+        radial-gradient(1200px 600px at 25% -10%, rgba(91,140,255,.25), transparent),
+        radial-gradient(900px 500px at 95% 10%, rgba(57,217,138,.18), transparent),
+        var(--bg);
+    }
+    a{color:inherit;text-decoration:none}
+
+    /* ===== App Layout ===== */
+    .app{min-height:100vh; display:flex;}
+    .sidebar{
+      width: 280px;
+      background: rgba(15,23,48,.60);
+      backdrop-filter: blur(10px);
+      border-right: 1px solid var(--line);
+      padding: 18px;
+      position: fixed;
+      left:0; top:0; bottom:0;
+      transition: transform .25s ease;
+      z-index: 40;
+      transform: translateX(0);
+    }
+    .sidebar.closed{ transform: translateX(-105%); }
+
+    .overlay{
+      position: fixed;
+      inset:0;
+      background: rgba(0,0,0,.45);
+      z-index: 35;
+      display:none;
+    }
+    .overlay.show{display:block;}
+
+    .main{
+      flex: 1;
+      margin-left: 280px;
+      min-height:100vh;
+      display:flex;
+      flex-direction:column;
+      transition: margin-left .25s ease;
+    }
+    .main.full{ margin-left:0; }
+
+    /* ===== Topbar ===== */
+    .topbar{
+      position: sticky;
+      top:0;
+      z-index: 30;
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(11,16,32,.60);
+      backdrop-filter: blur(10px);
+    }
+    .leftTop{ display:flex; align-items:center; gap:12px; }
+    .crumb{font-size:12px; color: var(--muted)}
+    .title{font-size:16px; font-weight:900; margin:2px 0 0 0}
+
+    .menuBtn{
+      width: 44px; height: 44px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      cursor:pointer;
+      display:grid;
+      place-items:center;
+    }
+    .menuBtn:hover{background: rgba(255,255,255,.10)}
+    .burger{ width: 18px; display:flex; flex-direction:column; gap:4px; }
+    .burger span{ height:2px; background: rgba(234,240,255,.9); border-radius: 999px; display:block; }
+
+    .topActions{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+
+    .btn{
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:14px;
+      cursor:pointer;
+    }
+    .btn:hover{background: rgba(255,255,255,.10)}
+    .btn.primary{
+      border-color: rgba(91,140,255,.55);
+      background: rgba(91,140,255,.18);
+    }
+    .btn.ok{
+      border-color: rgba(57,217,138,.45);
+      background: rgba(57,217,138,.12);
+    }
+    .btn.sm{padding:8px 10px; border-radius:12px; font-size:12px}
+
+    .input{
+      background: rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.12);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:14px;
+      outline:none;
+      min-width: 260px;
+    }
+
+    /* ===== Sidebar ===== */
+    .brand{display:flex; gap:12px; align-items:center; margin-bottom:18px}
+    .logo{
+      width:42px; height:42px;
+      border-radius:14px;
+      display:grid; place-items:center;
+      font-weight:900;
+      background: linear-gradient(135deg, rgba(91,140,255,.95), rgba(57,217,138,.75));
+      box-shadow: var(--shadow);
+    }
+    .brandTitle{font-weight:900}
+    .brandSub{font-size:12px; color: var(--muted)}
+    .nav{display:flex; flex-direction:column; gap:8px; margin-top:16px}
+    .nav a{
+      display:flex; gap:10px; align-items:center;
+      padding:10px 12px;
+      border-radius:14px;
+      color: var(--muted);
+      border: 1px solid transparent;
+    }
+    .nav a:hover{background: rgba(255,255,255,.05); color: var(--text)}
+    .nav a.active{
+      background: rgba(91,140,255,.12);
+      border-color: rgba(91,140,255,.35);
+      color: var(--text);
+    }
+
+    /* ===== Content ===== */
+    .content{
+      padding: 20px;
+      max-width: 1250px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .card{
+      background: rgba(16,27,54,.72);
+      border:1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding:16px;
+      margin-bottom:14px;
+    }
+    .h2{font-size:18px; font-weight:900; margin:0}
+    .muted{color: var(--muted); font-size:13px; line-height:1.5}
+    .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;}
+
+    .grid2{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+    @media (max-width: 980px){
+      .main{margin-left:0}
+      .sidebar{transform: translateX(-105%);}
+      .sidebar.open{transform: translateX(0);}
+      .overlay.show{display:block;}
+      .grid2{grid-template-columns:1fr;}
+      .input{min-width:200px}
+    }
+
+    /* Report preview (print-friendly) */
+    .report{
+      background: white;
+      color: #0b1020;
+      border-radius: 16px;
+      padding: 22px;
+      border: 1px solid rgba(0,0,0,.08);
+    }
+    .rTitle{font-size:22px; font-weight:900; margin:0}
+    .rSub{margin-top:6px; color:#475569; font-size:12px}
+    .rGrid{display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-top:14px}
+    .rBox{
+      border:1px solid rgba(0,0,0,.10);
+      border-radius:14px;
+      padding:12px;
+    }
+    .rLabel{font-size:11px; color:#64748b}
+    .rVal{margin-top:6px; font-weight:700}
+    .rSection{margin-top:16px}
+    .rH3{margin:0 0 8px 0; font-size:14px; font-weight:900}
+    .rP{margin:0; font-size:13px; color:#0f172a; line-height:1.55; white-space:pre-wrap}
+    .rList{margin:0; padding-left:16px; font-size:13px; color:#0f172a}
+    .rTable{width:100%; border-collapse: collapse; margin-top:8px; font-size:12px}
+    .rTable th, .rTable td{border:1px solid rgba(0,0,0,.12); padding:8px; text-align:left; vertical-align:top}
+    .badge{
+      display:inline-block;
+      padding:4px 8px;
+      border-radius:999px;
+      background:#eef2ff;
+      border:1px solid #c7d2fe;
+      font-size:11px;
+    }
+    .badge.ok{background:#ecfdf5; border-color:#a7f3d0}
+    .badge.warn{background:#fffbeb; border-color:#fde68a}
+    .badge.danger{background:#fff1f2; border-color:#fecdd3}
+
+    /* Print */
+    @media print{
+      body{background:white}
+      .sidebar,.topbar,.card.controls{display:none !important}
+      .main{margin-left:0 !important}
+      .content{max-width:none; padding:0}
+      .report{border:none; border-radius:0}
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <aside id="sidebar" class="sidebar closed">
+      <div class="brand">
+        <div class="logo">T</div>
+        <div>
+          <div class="brandTitle">TraceKit</div>
+          <div class="brandSub">Crime Investigation</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <a href="dashboard.html">📊 Dashboard</a>
+        <a href="cases.html">📁 Cases</a>
+        <a href="timeline-notes.html">🗓️ Notes & Timeline</a>
+        <a class="active" href="report.html">🧾 Generate Report</a>
+        <a href="audit.html">📜 Audit Logs</a>
+        <a href="login.html" onclick="logout()">🚪 Logout</a>
+      </nav>
+    </aside>
+
+    <div id="overlay" class="overlay" onclick="closeSidebar()"></div>
+
+    <div id="main" class="main full">
+      <header class="topbar">
+        <div class="leftTop">
+          <button class="menuBtn" onclick="toggleSidebar()" aria-label="Toggle Menu">
+            <div class="burger"><span></span><span></span><span></span></div>
+          </button>
+          <div>
+            <div class="crumb">TraceKit / Generate Report</div>
+            <div class="title">Case Report Preview</div>
+          </div>
+        </div>
+
+        <div class="topActions">
+          <input id="caseIdInput" class="input" placeholder="Enter Case ID (CK-2026-0001)" />
+          <button class="btn primary" onclick="loadCase()">Load</button>
+          <button class="btn" onclick="generate()">Generate Report</button>
+          <button class="btn ok" onclick="exportPDF()">Export PDF</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="card controls">
+          <h2 class="h2">Instructions</h2>
+          <div class="muted" style="margin-top:6px;">
+            Load a Case ID → Generate Report → Export PDF (Print dialog will open. Choose “Save as PDF”).
+          </div>
+        </div>
+
+        <!-- Report Preview -->
+        <div class="report" id="report">
+          <div class="rTitle">TraceKit Investigation Report</div>
+          <div class="rSub" id="rSub">Load a case to view report preview.</div>
+
+          <div class="rGrid">
+            <div class="rBox">
+              <div class="rLabel">Case ID</div>
+              <div class="rVal" id="rCaseId">—</div>
+            </div>
+            <div class="rBox">
+              <div class="rLabel">Status</div>
+              <div class="rVal" id="rStatus">—</div>
+            </div>
+            <div class="rBox">
+              <div class="rLabel">Case Type</div>
+              <div class="rVal" id="rType">—</div>
+            </div>
+            <div class="rBox">
+              <div class="rLabel">Priority</div>
+              <div class="rVal" id="rPriority">—</div>
+            </div>
+          </div>
+
+          <div class="rSection">
+            <div class="rH3">Case Summary</div>
+            <div class="rP" id="rSummary">—</div>
+          </div>
+
+          <div class="rSection">
+            <div class="rH3">Evidence Overview</div>
+            <table class="rTable" id="rEvidenceTable">
+              <thead>
+                <tr><th>Title</th><th>Type</th><th>Status</th><th>Hash</th></tr>
+              </thead>
+              <tbody id="rEvidenceBody">
+                <tr><td colspan="4">—</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="rSection">
+            <div class="rH3">AI Findings</div>
+            <div class="rP" id="rAI">—</div>
+          </div>
+
+          <div class="rSection">
+            <div class="rH3">Investigator Review</div>
+            <div class="rP" id="rReview">—</div>
+          </div>
+
+          <div class="rSection">
+            <div class="rH3">Timeline</div>
+            <table class="rTable" id="rTimelineTable">
+              <thead>
+                <tr><th>Date & Time</th><th>Event</th><th>Tag</th><th>Description</th></tr>
+              </thead>
+              <tbody id="rTimelineBody">
+                <tr><td colspan="4">—</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="rSection">
+            <div class="rH3">Quick Notes</div>
+            <div class="rP" id="rNotes">—</div>
+          </div>
+
+          <div class="rSection">
+            <div class="rH3">Integrity & Audit</div>
+            <div class="rP" id="rAudit">
+              This report is generated from case records stored in TraceKit. Evidence verification and audit logs support traceability.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const KEY_CASES = "tk_cases";
+  const KEY_EVIDENCE = "tk_evidence";
+  const KEY_AI = "tk_ai";
+  const KEY_REVIEW = "tk_ai_review";
+  const KEY_TIMELINE = "tk_timeline";
+  const KEY_NOTES = "tk_notes";
+  const KEY_AUDIT = "tk_audit";
+
+  function uid(){ return (crypto?.randomUUID ? crypto.randomUUID() : ("id-"+Math.random().toString(16).slice(2))); }
+  function nowISO(){ return new Date().toISOString(); }
+  function getJSON(key, fallback){ return JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback)); }
+  function setJSON(key, val){ localStorage.setItem(key, JSON.stringify(val)); }
+  function fmt(dt){ try{return new Date(dt).toLocaleString();}catch(e){return dt||"—"} }
+
+  function getCases(){ return getJSON(KEY_CASES, []); }
+  function getEvidenceMap(){ return getJSON(KEY_EVIDENCE, {}); }
+  function getAIAll(){ return getJSON(KEY_AI, {}); }
+  function getReviewAll(){ return getJSON(KEY_REVIEW, {}); }
+  function getTimelineAll(){ return getJSON(KEY_TIMELINE, {}); }
+  function getNotesAll(){ return getJSON(KEY_NOTES, {}); }
+
+  function getAudit(){ return getJSON(KEY_AUDIT, []); }
+  function setAudit(v){ setJSON(KEY_AUDIT, v); }
+  function logAudit(action, caseId, details){
+    const logs = getAudit();
+    logs.unshift({ id: uid(), time: nowISO(), action, caseId, actor:"investigator", details: details || "" });
+    setAudit(logs);
+  }
+
+  let CASE_ID = "";
+
+  function findCase(caseId){
+    return getCases().find(c => (c.caseId||"").toUpperCase() === (caseId||"").toUpperCase());
+  }
+
+  function loadCase(){
+    const input = document.getElementById("caseIdInput").value.trim().toUpperCase();
+    if(!input){ alert("Please enter a Case ID."); return; }
+    const c = findCase(input);
+    if(!c){ alert("Case ID not found."); return; }
+    CASE_ID = c.caseId;
+
+    document.getElementById("rSub").innerText =
+      `Prepared on ${new Date().toLocaleString()} • Confidential Investigation Document`;
+
+    // Fill header fields (preview)
+    document.getElementById("rCaseId").innerText = c.caseId;
+    document.getElementById("rStatus").innerText = c.status || "—";
+    document.getElementById("rType").innerText = c.caseType || "—";
+    document.getElementById("rPriority").innerText = c.priority || "—";
+    document.getElementById("rSummary").innerText =
+      c.description || c.title || "—";
+
+    // Load all sections
+    renderEvidence();
+    renderAI();
+    renderReview();
+    renderTimeline();
+    renderNotes();
+
+    logAudit("REPORT_CASE_LOADED", CASE_ID, "Report preview loaded");
+  }
+
+  function badge(status){
+    const s = String(status||"").toLowerCase();
+    if(s.includes("verified")) return `<span class="badge ok">Verified</span>`;
+    if(s.includes("rejected")) return `<span class="badge danger">Rejected</span>`;
+    if(s.includes("pending")) return `<span class="badge warn">Pending</span>`;
+    return `<span class="badge">${status||"—"}</span>`;
+  }
+
+  function renderEvidence(){
+    const tbody = document.getElementById("rEvidenceBody");
+    tbody.innerHTML = "";
+    const list = (getEvidenceMap()[CASE_ID] || []);
+    if(!list.length){
+      tbody.innerHTML = `<tr><td colspan="4">No evidence attached.</td></tr>`;
+      return;
+    }
+    list.slice(0, 30).forEach(e=>{
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${e.title || "—"}</td>
+        <td>${e.type || "—"}</td>
+        <td>${badge(e.status)}</td>
+        <td style="font-family:monospace;">${e.hash || "—"}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderAI(){
+    const el = document.getElementById("rAI");
+    const ai = getAIAll()[CASE_ID];
+    if(!ai){
+      el.innerText = "No AI findings saved for this case.";
+      return;
+    }
+    el.innerText =
+`Category: ${ai.category}
+Confidence: ${ai.confidence}%
+Risk Score: ${ai.riskScore}/100
+
+Keywords: ${(ai.keywords||[]).join(", ") || "—"}
+Entities: ${(ai.entities||[]).join(", ") || "—"}
+
+Summary:
+${ai.summary}
+
+Generated: ${fmt(ai.createdAt)}`;
+  }
+
+  function renderReview(){
+    const el = document.getElementById("rReview");
+    const r = getReviewAll()[CASE_ID];
+    if(!r){
+      el.innerText = "No investigator review recorded.";
+      return;
+    }
+    el.innerText =
+`Decision: ${r.status}
+Reviewed At: ${fmt(r.reviewedAt)}
+
+Notes:
+${r.note || "—"}`;
+  }
+
+  function renderTimeline(){
+    const tbody = document.getElementById("rTimelineBody");
+    tbody.innerHTML = "";
+    const list = (getTimelineAll()[CASE_ID] || []).slice()
+      .sort((a,b)=> new Date(a.time) - new Date(b.time));
+
+    if(!list.length){
+      tbody.innerHTML = `<tr><td colspan="4">No timeline events recorded.</td></tr>`;
+      return;
+    }
+
+    list.slice(0, 40).forEach(e=>{
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${fmt(e.time)}</td>
+        <td>${e.title || "—"}</td>
+        <td>${e.tag || "—"}</td>
+        <td>${(e.desc || "").replaceAll("\n","<br/>") || "—"}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderNotes(){
+    const el = document.getElementById("rNotes");
+    const notes = getNotesAll()[CASE_ID];
+    el.innerText = notes ? notes : "No notes added.";
+  }
+
+  function generate(){
+    if(!CASE_ID){
+      alert("Load a Case ID first.");
+      return;
+    }
+    // Already generated on load; this is a user-friendly action
+    logAudit("REPORT_GENERATED", CASE_ID, "Report sections refreshed");
+    alert("Report generated (preview updated).");
+  }
+
+  function exportPDF(){
+    if(!CASE_ID){
+      alert("Load a Case ID first.");
+      return;
+    }
+    logAudit("REPORT_EXPORT_PDF", CASE_ID, "User exported report to PDF (print)");
+    window.print();
+  }
+
+  function logout(){}
+
+  /* Sidebar toggle */
+  function isMobile(){ return window.matchMedia("(max-width: 980px)").matches; }
+  function openSidebar(){
+    const sb = document.getElementById("sidebar");
+    const ov = document.getElementById("overlay");
+    sb.classList.remove("closed");
+    sb.classList.add("open");
+    ov.classList.add("show");
+    if(!isMobile()) document.getElementById("main").classList.remove("full");
+  }
+  function closeSidebar(){
+    const sb = document.getElementById("sidebar");
+    const ov = document.getElementById("overlay");
+    sb.classList.add("closed");
+    sb.classList.remove("open");
+    ov.classList.remove("show");
+    document.getElementById("main").classList.add("full");
+  }
+  function toggleSidebar(){
+    const sb = document.getElementById("sidebar");
+    if(sb.classList.contains("closed")) openSidebar();
+    else closeSidebar();
+  }
+  function initSidebar(){
+    if(isMobile()){
+      closeSidebar();
+    } else {
+      const sb = document.getElementById("sidebar");
+      sb.classList.remove("closed");
+      document.getElementById("main").classList.remove("full");
+      document.getElementById("overlay").classList.remove("show");
+    }
+  }
+
+  /* Init */
+  initSidebar();
+  window.addEventListener("resize", initSidebar);
+
+  // auto-load from URL
+  const params = new URLSearchParams(location.search);
+  const qId = (params.get("caseId") || "").trim().toUpperCase();
+  if(qId){
+    document.getElementById("caseIdInput").value = qId;
+    loadCase();
+  }
+</script>
+
+</body>
+</html>

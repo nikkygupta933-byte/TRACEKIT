@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TraceKit - Audit Logs</title>
+
+<style>
+:root{
+  --bg:#0b1020;
+  --card:#101b36;
+  --text:#eaf0ff;
+  --muted:#a9b6d6;
+  --line:rgba(255,255,255,.1);
+  --primary:#5b8cff;
+  --danger:#ff5b6b;
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:system-ui,Segoe UI,Arial;
+  background:var(--bg);
+  color:var(--text);
+}
+
+.container{
+  max-width:1200px;
+  margin:auto;
+  padding:20px;
+}
+
+h1{
+  margin:0 0 10px 0;
+}
+
+.controls{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  margin-bottom:15px;
+}
+
+input, select{
+  padding:8px 10px;
+  border-radius:8px;
+  border:1px solid var(--line);
+  background:#111a30;
+  color:var(--text);
+}
+
+button{
+  padding:8px 12px;
+  border-radius:8px;
+  border:1px solid var(--line);
+  background:rgba(91,140,255,.15);
+  color:var(--text);
+  cursor:pointer;
+}
+
+button:hover{
+  background:rgba(91,140,255,.3);
+}
+
+button.danger{
+  background:rgba(255,91,107,.15);
+}
+
+button.danger:hover{
+  background:rgba(255,91,107,.3);
+}
+
+.table{
+  border:1px solid var(--line);
+  border-radius:10px;
+  overflow:hidden;
+}
+
+.row{
+  display:grid;
+  grid-template-columns: 1.5fr 1fr 1fr 1fr 2fr;
+  padding:10px;
+  border-top:1px solid var(--line);
+  font-size:13px;
+}
+
+.row.header{
+  background:#111a30;
+  font-weight:bold;
+}
+
+.empty{
+  padding:20px;
+  text-align:center;
+  color:var(--muted);
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+  <h1>Audit Logs</h1>
+  <p style="color:var(--muted); margin-top:0;">
+    All system actions are recorded for traceability and accountability.
+  </p>
+
+  <div class="controls">
+    <input type="text" id="filterCase" placeholder="Filter by Case ID">
+    <input type="text" id="filterAction" placeholder="Filter by Action">
+    <button onclick="applyFilter()">Apply Filter</button>
+    <button class="danger" onclick="clearLogs()">Clear Logs</button>
+  </div>
+
+  <div class="table" id="table">
+    <div class="row header">
+      <div>Timestamp</div>
+      <div>Case ID</div>
+      <div>Actor</div>
+      <div>Action</div>
+      <div>Details</div>
+    </div>
+    <div id="rows"></div>
+  </div>
+
+  <div class="empty" id="empty" style="display:none;">
+    No audit logs found.
+  </div>
+</div>
+
+<script>
+const KEY_AUDIT = "tk_audit";
+
+function getLogs(){
+  return JSON.parse(localStorage.getItem(KEY_AUDIT) || "[]");
+}
+
+function render(logs){
+  const rows = document.getElementById("rows");
+  const empty = document.getElementById("empty");
+  rows.innerHTML = "";
+
+  if(!logs.length){
+    empty.style.display = "block";
+    return;
+  }
+
+  empty.style.display = "none";
+
+  logs.forEach(log=>{
+    const div = document.createElement("div");
+    div.className = "row";
+    div.innerHTML = `
+      <div>${new Date(log.time).toLocaleString()}</div>
+      <div>${log.caseId || "-"}</div>
+      <div>${log.actor || "-"}</div>
+      <div>${log.action}</div>
+      <div>${log.details || "-"}</div>
+    `;
+    rows.appendChild(div);
+  });
+}
+
+function applyFilter(){
+  const caseFilter = document.getElementById("filterCase").value.toLowerCase();
+  const actionFilter = document.getElementById("filterAction").value.toLowerCase();
+
+  const logs = getLogs();
+
+  const filtered = logs.filter(log=>{
+    return (
+      (!caseFilter || (log.caseId || "").toLowerCase().includes(caseFilter)) &&
+      (!actionFilter || (log.action || "").toLowerCase().includes(actionFilter))
+    );
+  });
+
+  render(filtered);
+}
+
+function clearLogs(){
+  if(!confirm("Are you sure you want to clear all audit logs?")){
+    return;
+  }
+  localStorage.removeItem(KEY_AUDIT);
+  render([]);
+}
+
+render(getLogs());
+</script>
+
+</body>
+</html>

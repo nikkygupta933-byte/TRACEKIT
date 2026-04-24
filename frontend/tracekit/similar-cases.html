@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TraceKit - Similar Cases</title>
+
+  <style>
+    :root{
+      --bg:#0b1020;
+      --panel:#0f1730;
+      --card:#101b36;
+      --text:#eaf0ff;
+      --muted:#a9b6d6;
+      --line:rgba(255,255,255,.10);
+      --primary:#5b8cff;
+      --ok:#39d98a;
+      --warn:#ffc542;
+      --danger:#ff5b6b;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      color:var(--text);
+      background:
+        radial-gradient(1200px 600px at 25% -10%, rgba(91,140,255,.25), transparent),
+        radial-gradient(900px 500px at 95% 10%, rgba(57,217,138,.18), transparent),
+        var(--bg);
+    }
+    a{color:inherit;text-decoration:none}
+
+    /* Layout */
+    .app{min-height:100vh; display:flex;}
+    .sidebar{
+      width: 280px;
+      background: rgba(15,23,48,.60);
+      backdrop-filter: blur(10px);
+      border-right: 1px solid var(--line);
+      padding: 18px;
+      position: fixed;
+      left:0; top:0; bottom:0;
+      transition: transform .25s ease;
+      z-index: 40;
+      transform: translateX(0);
+    }
+    .sidebar.closed{ transform: translateX(-105%); }
+
+    .overlay{
+      position: fixed;
+      inset:0;
+      background: rgba(0,0,0,.45);
+      z-index: 35;
+      display:none;
+    }
+    .overlay.show{display:block;}
+
+    .main{
+      flex: 1;
+      margin-left: 280px;
+      min-height:100vh;
+      display:flex;
+      flex-direction:column;
+      transition: margin-left .25s ease;
+    }
+    .main.full{ margin-left:0; }
+
+    /* Topbar */
+    .topbar{
+      position: sticky;
+      top:0;
+      z-index: 30;
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(11,16,32,.60);
+      backdrop-filter: blur(10px);
+    }
+    .leftTop{ display:flex; align-items:center; gap:12px; }
+    .crumb{font-size:12px; color: var(--muted)}
+    .title{font-size:16px; font-weight:900; margin:2px 0 0 0}
+
+    .menuBtn{
+      width: 44px; height: 44px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      cursor:pointer;
+      display:grid;
+      place-items:center;
+    }
+    .menuBtn:hover{background: rgba(255,255,255,.10)}
+    .burger{ width: 18px; display:flex; flex-direction:column; gap:4px; }
+    .burger span{ height:2px; background: rgba(234,240,255,.9); border-radius: 999px; display:block; }
+
+    .topActions{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+
+    .btn{
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:14px;
+      cursor:pointer;
+    }
+    .btn:hover{background: rgba(255,255,255,.10)}
+    .btn.primary{
+      border-color: rgba(91,140,255,.55);
+      background: rgba(91,140,255,.18);
+    }
+    .btn.sm{padding:8px 10px; border-radius:12px; font-size:12px}
+
+    .input{
+      background: rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.12);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:14px;
+      outline:none;
+      min-width: 280px;
+    }
+
+    /* Sidebar */
+    .brand{display:flex; gap:12px; align-items:center; margin-bottom:18px}
+    .logo{
+      width:42px; height:42px;
+      border-radius:14px;
+      display:grid; place-items:center;
+      font-weight:900;
+      background: linear-gradient(135deg, rgba(91,140,255,.95), rgba(57,217,138,.75));
+      box-shadow: var(--shadow);
+    }
+    .brandTitle{font-weight:900}
+    .brandSub{font-size:12px; color: var(--muted)}
+    .nav{display:flex; flex-direction:column; gap:8px; margin-top:16px}
+    .nav a{
+      display:flex; gap:10px; align-items:center;
+      padding:10px 12px;
+      border-radius:14px;
+      color: var(--muted);
+      border: 1px solid transparent;
+    }
+    .nav a:hover{background: rgba(255,255,255,.05); color: var(--text)}
+    .nav a.active{
+      background: rgba(91,140,255,.12);
+      border-color: rgba(91,140,255,.35);
+      color: var(--text);
+    }
+
+    /* Content */
+    .content{
+      padding: 20px;
+      max-width: 1250px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .card{
+      background: rgba(16,27,54,.72);
+      border:1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding:16px;
+    }
+    .h2{font-size:20px; font-weight:900; margin:0}
+    .muted{color: var(--muted); font-size:13px; line-height:1.5}
+    .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;}
+
+    .noteBox{
+      padding:12px;
+      border-radius:16px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.05);
+      color: var(--muted);
+      font-size:12px;
+      line-height:1.6;
+      margin-top:10px;
+    }
+
+    .table{
+      width:100%;
+      border:1px solid rgba(255,255,255,.10);
+      border-radius:16px;
+      overflow:auto;
+      background: rgba(255,255,255,.02);
+      margin-top: 12px;
+    }
+    .row{
+      display:grid;
+      grid-template-columns: 1.1fr 1.8fr 1fr 1fr .8fr 1fr;
+      gap:10px;
+      padding:12px 12px;
+      border-top:1px solid rgba(255,255,255,.08);
+      align-items:center;
+      font-size:13px;
+    }
+    .row.head{border-top:none; color: var(--muted); font-size:12px; background: rgba(255,255,255,.03)}
+    .actions{display:flex; gap:8px; flex-wrap:wrap}
+
+    .chip{
+      display:inline-flex;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      font-size:12px;
+      white-space:nowrap;
+    }
+    .empty{padding:12px; color: var(--muted); font-size:13px; display:none;}
+
+    @media (max-width: 980px){
+      .main{margin-left:0}
+      .sidebar{transform: translateX(-105%);}
+      .sidebar.open{transform: translateX(0);}
+      .overlay.show{display:block;}
+      .input{min-width: 200px}
+      .row{grid-template-columns: 1fr 1.6fr 1fr 1fr .8fr; }
+      .actions{grid-column: 1 / -1}
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <aside id="sidebar" class="sidebar closed">
+      <div class="brand">
+        <div class="logo">T</div>
+        <div>
+          <div class="brandTitle">TraceKit</div>
+          <div class="brandSub">Crime Investigation</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <a href="dashboard.html">📊 Dashboard</a>
+        <a href="create-case.html">➕ Create Case</a>
+        <a href="cases.html">📁 Cases</a>
+        <a href="ai-analysis.html">🧠 AI Analysis</a>
+        <a href="review-ai.html">📝 Review AI</a>
+        <a class="active" href="similar-cases.html">🔎 Similar Cases</a>
+        <a href="audit.html">📜 Audit Logs</a>
+        <a href="login.html" onclick="logout()">🚪 Logout</a>
+      </nav>
+
+      <div class="noteBox">
+        <strong>Purpose:</strong> Similarity helps identify repeated patterns, common indicators, and related investigations for faster case handling.
+      </div>
+    </aside>
+
+    <div id="overlay" class="overlay" onclick="closeSidebar()"></div>
+
+    <div id="main" class="main full">
+      <header class="topbar">
+        <div class="leftTop">
+          <button class="menuBtn" onclick="toggleSidebar()" aria-label="Toggle Menu">
+            <div class="burger"><span></span><span></span><span></span></div>
+          </button>
+          <div>
+            <div class="crumb">TraceKit / Similar Cases</div>
+            <div class="title">Similarity Search</div>
+          </div>
+        </div>
+
+        <div class="topActions">
+          <input id="caseIdInput" class="input" placeholder="Enter Case ID (CK-2026-0001)" />
+          <button class="btn primary" onclick="loadCase()">Load</button>
+          <button class="btn" onclick="run()">Run Similarity</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="card">
+          <h2 class="h2">Current Case</h2>
+          <div class="muted" style="margin-top:6px;">Load a case and run similarity to find related investigations.</div>
+
+          <div class="noteBox">
+            Active Case: <span class="mono" id="activeCase">—</span>
+            <div class="muted" id="caseMeta" style="margin-top:6px;">No case loaded.</div>
+          </div>
+
+          <div class="table" id="table" style="display:none;">
+            <div class="row head">
+              <div>Case ID</div><div>Title</div><div>Type</div><div>Status</div><div>Score</div><div>Actions</div>
+            </div>
+            <div id="rows"></div>
+          </div>
+
+          <div id="empty" class="empty">Click “Run Similarity” after loading a case.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const KEY_CASES = "tk_cases";
+  const KEY_AI = "tk_ai";
+  const KEY_AUDIT = "tk_audit";
+
+  function uid(){ return (crypto?.randomUUID ? crypto.randomUUID() : ("id-"+Math.random().toString(16).slice(2))); }
+  function nowISO(){ return new Date().toISOString(); }
+  function getJSON(key, fallback){ return JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback)); }
+  function setJSON(key, val){ localStorage.setItem(key, JSON.stringify(val)); }
+
+  function getCases(){ return getJSON(KEY_CASES, []); }
+  function getAIAll(){ return getJSON(KEY_AI, {}); }
+
+  function getAudit(){ return getJSON(KEY_AUDIT, []); }
+  function setAudit(v){ setJSON(KEY_AUDIT, v); }
+
+  function logAudit(action, caseId, details){
+    const logs = getAudit();
+    logs.unshift({ id: uid(), time: nowISO(), action, caseId, actor:"investigator", details: details || "" });
+    setAudit(logs);
+  }
+
+  function seedIfEmpty(){
+    const cases = getCases();
+    if(cases.length) return;
+    const t = nowISO();
+    localStorage.setItem(KEY_CASES, JSON.stringify([
+      { caseId:"CK-2026-0001", title:"OTP Fraud & Bank Debit", caseType:"Cyber Fraud", status:"Open", priority:"High", description:"OTP and debit incident", createdAt:t, updatedAt:t },
+      { caseId:"CK-2026-0002", title:"UPI Scam Debit", caseType:"Cyber Fraud", status:"Under Review", priority:"High", description:"UPI transfer scam", createdAt:t, updatedAt:t },
+      { caseId:"CK-2026-0003", title:"Instagram Account Hacked", caseType:"Account Hacking", status:"Open", priority:"Medium", description:"Unauthorized login", createdAt:t, updatedAt:t }
+    ]));
+  }
+
+  let CASE_ID = "";
+
+  function findCase(caseId){
+    return getCases().find(c => (c.caseId||"").toUpperCase() === (caseId||"").toUpperCase());
+  }
+
+  function loadCase(){
+    const input = document.getElementById("caseIdInput").value.trim().toUpperCase();
+    if(!input){ alert("Please enter a Case ID."); return; }
+    const c = findCase(input);
+    if(!c){ alert("Case ID not found."); return; }
+
+    CASE_ID = c.caseId;
+    document.getElementById("activeCase").innerText = CASE_ID;
+    document.getElementById("caseMeta").innerText = `${c.title} • ${c.caseType} • ${c.status}`;
+
+    document.getElementById("empty").style.display = "block";
+    document.getElementById("empty").innerText = "Click “Run Similarity” to view matches.";
+    document.getElementById("table").style.display = "none";
+  }
+
+  function words(s){
+    return (s||"").toLowerCase().split(/\W+/).filter(Boolean);
+  }
+
+  function score(current, other){
+    const wa = new Set(words(current.title + " " + (current.description||"")));
+    const wb = new Set(words(other.title + " " + (other.description||"")));
+    let inter = 0;
+    wa.forEach(w => { if(wb.has(w)) inter++; });
+
+    const denom = Math.max(1, Math.max(wa.size, wb.size));
+    let sc = (inter/denom) * 55;
+
+    if(current.caseType === other.caseType) sc += 25;
+    if(current.priority === other.priority) sc += 10;
+
+    // AI category boost if exists
+    const aiAll = getAIAll();
+    const a1 = aiAll[current.caseId]?.category;
+    const a2 = aiAll[other.caseId]?.category;
+    if(a1 && a2 && a1 === a2) sc += 10;
+
+    return Math.min(99, Math.round(sc));
+  }
+
+  function run(){
+    if(!CASE_ID){ alert("Load a case first."); return; }
+    const current = findCase(CASE_ID);
+    if(!current) return;
+
+    const all = getCases().filter(c => c.caseId !== CASE_ID);
+    const matches = all
+      .map(c => ({...c, score: score(current, c)}))
+      .filter(c => c.score >= 40)
+      .sort((a,b)=> b.score - a.score)
+      .slice(0, 10);
+
+    const rows = document.getElementById("rows");
+    const empty = document.getElementById("empty");
+    const table = document.getElementById("table");
+
+    rows.innerHTML = "";
+
+    if(!matches.length){
+      table.style.display = "none";
+      empty.style.display = "block";
+      empty.innerText = "No strong matches found for this case.";
+      logAudit("SIMILARITY_CHECK_RUN", CASE_ID, "No matches");
+      return;
+    }
+
+    table.style.display = "block";
+    empty.style.display = "none";
+
+    matches.forEach(m=>{
+      const div = document.createElement("div");
+      div.className = "row";
+      div.innerHTML = `
+        <div class="mono">${m.caseId}</div>
+        <div>${m.title}</div>
+        <div>${m.caseType}</div>
+        <div>${m.status}</div>
+        <div><span class="chip">${m.score}%</span></div>
+        <div class="actions">
+          <button class="btn sm primary" onclick="openCase('${m.caseId}')">Open</button>
+          <button class="btn sm" onclick="copyId('${m.caseId}')">Copy ID</button>
+        </div>
+      `;
+      rows.appendChild(div);
+    });
+
+    logAudit("SIMILARITY_CHECK_RUN", CASE_ID, `Matches: ${matches.length}`);
+  }
+
+  function openCase(id){
+    window.location.href = `case-detail.html?caseId=${encodeURIComponent(id)}`;
+  }
+
+  function copyId(id){
+    navigator.clipboard.writeText(id).then(()=>alert("Copied: " + id));
+  }
+
+  function logout(){}
+
+  /* Sidebar toggle */
+  function isMobile(){ return window.matchMedia("(max-width: 980px)").matches; }
+  function openSidebar(){
+    const sb = document.getElementById("sidebar");
+    const ov = document.getElementById("overlay");
+    sb.classList.remove("closed");
+    sb.classList.add("open");
+    ov.classList.add("show");
+    if(!isMobile()) document.getElementById("main").classList.remove("full");
+  }
+  function closeSidebar(){
+    const sb = document.getElementById("sidebar");
+    const ov = document.getElementById("overlay");
+    sb.classList.add("closed");
+    sb.classList.remove("open");
+    ov.classList.remove("show");
+    document.getElementById("main").classList.add("full");
+  }
+  function toggleSidebar(){
+    const sb = document.getElementById("sidebar");
+    if(sb.classList.contains("closed")) openSidebar();
+    else closeSidebar();
+  }
+  function initSidebar(){
+    if(isMobile()){
+      closeSidebar();
+    } else {
+      const sb = document.getElementById("sidebar");
+      sb.classList.remove("closed");
+      document.getElementById("main").classList.remove("full");
+      document.getElementById("overlay").classList.remove("show");
+    }
+  }
+
+  /* Init */
+  seedIfEmpty();
+  initSidebar();
+  window.addEventListener("resize", initSidebar);
+
+  const params = new URLSearchParams(location.search);
+  const qId = (params.get("caseId") || "").trim().toUpperCase();
+  if(qId){
+    document.getElementById("caseIdInput").value = qId;
+    loadCase();
+  } else {
+    document.getElementById("empty").style.display = "block";
+    document.getElementById("empty").innerText = "Load a case and run similarity to view matches.";
+  }
+</script>
+
+</body>
+</html>

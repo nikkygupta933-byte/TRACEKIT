@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TraceKit - Notes & Timeline</title>
+
+  <style>
+    :root{
+      --bg:#0b1020;
+      --panel:#0f1730;
+      --card:#101b36;
+      --text:#eaf0ff;
+      --muted:#a9b6d6;
+      --line:rgba(255,255,255,.10);
+      --primary:#5b8cff;
+      --ok:#39d98a;
+      --warn:#ffc542;
+      --danger:#ff5b6b;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      color:var(--text);
+      background:
+        radial-gradient(1200px 600px at 25% -10%, rgba(91,140,255,.25), transparent),
+        radial-gradient(900px 500px at 95% 10%, rgba(57,217,138,.18), transparent),
+        var(--bg);
+    }
+    a{color:inherit;text-decoration:none}
+
+    /* Layout */
+    .app{min-height:100vh; display:flex;}
+    .sidebar{
+      width: 280px;
+      background: rgba(15,23,48,.60);
+      backdrop-filter: blur(10px);
+      border-right: 1px solid var(--line);
+      padding: 18px;
+      position: fixed;
+      left:0; top:0; bottom:0;
+      transition: transform .25s ease;
+      z-index: 40;
+      transform: translateX(0);
+    }
+    .sidebar.closed{ transform: translateX(-105%); }
+
+    .overlay{
+      position: fixed;
+      inset:0;
+      background: rgba(0,0,0,.45);
+      z-index: 35;
+      display:none;
+    }
+    .overlay.show{display:block;}
+
+    .main{
+      flex: 1;
+      margin-left: 280px;
+      min-height:100vh;
+      display:flex;
+      flex-direction:column;
+      transition: margin-left .25s ease;
+    }
+    .main.full{ margin-left:0; }
+
+    /* Topbar */
+    .topbar{
+      position: sticky;
+      top:0;
+      z-index: 30;
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(11,16,32,.60);
+      backdrop-filter: blur(10px);
+    }
+    .leftTop{ display:flex; align-items:center; gap:12px; }
+    .crumb{font-size:12px; color: var(--muted)}
+    .title{font-size:16px; font-weight:900; margin:2px 0 0 0}
+
+    .menuBtn{
+      width: 44px; height: 44px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      cursor:pointer;
+      display:grid;
+      place-items:center;
+    }
+    .menuBtn:hover{background: rgba(255,255,255,.10)}
+    .burger{ width: 18px; display:flex; flex-direction:column; gap:4px; }
+    .burger span{ height:2px; background: rgba(234,240,255,.9); border-radius: 999px; display:block; }
+
+    .topActions{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+
+    .btn{
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:14px;
+      cursor:pointer;
+    }
+    .btn:hover{background: rgba(255,255,255,.10)}
+    .btn.primary{
+      border-color: rgba(91,140,255,.55);
+      background: rgba(91,140,255,.18);
+    }
+    .btn.ok{
+      border-color: rgba(57,217,138,.45);
+      background: rgba(57,217,138,.12);
+    }
+    .btn.warn{
+      border-color: rgba(255,197,66,.45);
+      background: rgba(255,197,66,.12);
+    }
+    .btn.danger{
+      border-color: rgba(255,91,107,.45);
+      background: rgba(255,91,107,.12);
+    }
+    .btn.sm{padding:8px 10px; border-radius:12px; font-size:12px}
+
+    .input, select, textarea{
+      background: rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.12);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:14px;
+      outline:none;
+      font-size:14px;
+    }
+    .input{min-width:260px}
+    textarea{min-height:120px; resize: vertical}
+
+    /* Sidebar */
+    .brand{display:flex; gap:12px; align-items:center; margin-bottom:18px}
+    .logo{
+      width:42px; height:42px;
+      border-radius:14px;
+      display:grid; place-items:center;
+      font-weight:900;
+      background: linear-gradient(135deg, rgba(91,140,255,.95), rgba(57,217,138,.75));
+      box-shadow: var(--shadow);
+    }
+    .brandTitle{font-weight:900}
+    .brandSub{font-size:12px; color: var(--muted)}
+    .nav{display:flex; flex-direction:column; gap:8px; margin-top:16px}
+    .nav a{
+      display:flex; gap:10px; align-items:center;
+      padding:10px 12px;
+      border-radius:14px;
+      color: var(--muted);
+      border: 1px solid transparent;
+    }
+    .nav a:hover{background: rgba(255,255,255,.05); color: var(--text)}
+    .nav a.active{
+      background: rgba(91,140,255,.12);
+      border-color: rgba(91,140,255,.35);
+      color: var(--text);
+    }
+
+    /* Content */
+    .content{
+      padding: 20px;
+      max-width: 1250px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .grid2{display:grid; grid-template-columns: 1fr 1fr; gap:14px;}
+    @media (max-width: 980px){
+      .main{margin-left:0}
+      .sidebar{transform: translateX(-105%);}
+      .sidebar.open{transform: translateX(0);}
+      .overlay.show{display:block;}
+      .grid2{grid-template-columns:1fr;}
+      .input{min-width:200px}
+    }
+
+    .card{
+      background: rgba(16,27,54,.72);
+      border:1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding:16px;
+    }
+    .h2{font-size:20px; font-weight:900; margin:0}
+    .muted{color: var(--muted); font-size:13px; line-height:1.5}
+    .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;}
+
+    .field{display:flex; flex-direction:column; gap:6px; margin-top:10px}
+    label{font-size:12px; color: var(--muted)}
+
+    .noteBox{
+      padding:12px;
+      border-radius:16px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.05);
+      color: var(--muted);
+      font-size:12px;
+      line-height:1.6;
+      margin-top:12px;
+    }
+    .noteBox strong{color: var(--text)}
+
+    /* Timeline */
+    .timeline{
+      margin-top:12px;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+    }
+    .event{
+      border:1px solid rgba(255,255,255,.10);
+      border-radius:16px;
+      background: rgba(255,255,255,.03);
+      padding:12px;
+      display:flex;
+      gap:12px;
+      align-items:flex-start;
+      justify-content:space-between;
+    }
+    .eventLeft{min-width:0}
+    .eventTitle{font-weight:900}
+    .eventMeta{font-size:12px; color: var(--muted); margin-top:4px}
+    .eventDesc{font-size:13px; color: rgba(234,240,255,.85); margin-top:8px; white-space:pre-wrap}
+    .pill{
+      display:inline-flex;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      font-size:12px;
+      margin-right:6px;
+      margin-top:6px;
+      color: var(--muted);
+    }
+    .pill.tag{border-color: rgba(91,140,255,.35); background: rgba(91,140,255,.12); color: rgba(234,240,255,.9)}
+    .eventRight{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end}
+    .empty{padding:12px; color: var(--muted); font-size:13px; display:none;}
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <aside id="sidebar" class="sidebar closed">
+      <div class="brand">
+        <div class="logo">T</div>
+        <div>
+          <div class="brandTitle">TraceKit</div>
+          <div class="brandSub">Crime Investigation</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <a href="dashboard.html">📊 Dashboard</a>
+        <a href="cases.html">📁 Cases</a>
+        <a href="similar-cases.html">🔎 Similar Cases</a>
+        <a class="active" href="timeline-notes.html">🗓️ Notes & Timeline</a>
+        <a href="report.html">🧾 Generate Report</a>
+        <a href="audit.html">📜 Audit Logs</a>
+        <a href="login.html" onclick="logout()">🚪 Logout</a>
+      </nav>
+
+      <div class="noteBox">
+        <strong>Professional Tip:</strong> Record events in chronological order with clear timestamps and sources (e.g., call logs, bank statement time, message time).
+      </div>
+    </aside>
+
+    <div id="overlay" class="overlay" onclick="closeSidebar()"></div>
+
+    <div id="main" class="main full">
+      <header class="topbar">
+        <div class="leftTop">
+          <button class="menuBtn" onclick="toggleSidebar()" aria-label="Toggle Menu">
+            <div class="burger"><span></span><span></span><span></span></div>
+          </button>
+          <div>
+            <div class="crumb">TraceKit / Notes & Timeline</div>
+            <div class="title">Investigation Notes & Timeline</div>
+          </div>
+        </div>
+
+        <div class="topActions">
+          <input id="caseIdInput" class="input" placeholder="Enter Case ID (CK-2026-0001)" />
+          <button class="btn primary" onclick="loadCase()">Load</button>
+          <button class="btn" onclick="openCase()">Open Case</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="grid2">
+          <!-- Add Event -->
+          <div class="card">
+            <h2 class="h2">Add Timeline Event</h2>
+            <div class="muted" style="margin-top:6px;">Capture important investigation milestones with timestamps.</div>
+
+            <div class="noteBox">
+              Active Case: <span class="mono" id="activeCase">—</span>
+              <div class="muted" id="caseMeta" style="margin-top:6px;">No case loaded.</div>
+            </div>
+
+            <div class="field">
+              <label>Date & Time *</label>
+              <input id="evTime" type="datetime-local" class="input" />
+            </div>
+
+            <div class="field">
+              <label>Event Title *</label>
+              <input id="evTitle" class="input" placeholder="e.g., Victim received OTP / Bank debit noticed" />
+            </div>
+
+            <div class="field">
+              <label>Tag</label>
+              <select id="evTag" class="input">
+                <option value="Evidence">Evidence</option>
+                <option value="Victim Statement">Victim Statement</option>
+                <option value="System Log">System Log</option>
+                <option value="Bank/Finance">Bank/Finance</option>
+                <option value="Call/Chat">Call/Chat</option>
+                <option value="Investigation">Investigation</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label>Description (optional)</label>
+              <textarea id="evDesc" placeholder="Short context, source reference, observations..."></textarea>
+            </div>
+
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
+              <button class="btn primary" onclick="addEvent()">Add Event</button>
+              <button class="btn" onclick="clearEventForm()">Clear</button>
+            </div>
+
+            <div class="noteBox" style="margin-top:12px;">
+              <strong>Standard Note:</strong> Entries should be factual, time-stamped, and linked to evidence wherever possible.
+            </div>
+          </div>
+
+          <!-- Timeline + Notes -->
+          <div class="card">
+            <h2 class="h2">Timeline & Quick Notes</h2>
+            <div class="muted" style="margin-top:6px;">Review, edit, and maintain a clear chronological narrative.</div>
+
+            <div class="field">
+              <label>Quick Notes (saved per case)</label>
+              <textarea id="quickNotes" placeholder="Write investigation notes, hypotheses, follow-ups, pending actions..."></textarea>
+              <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">
+                <button class="btn ok" onclick="saveNotes()">Save Notes</button>
+                <button class="btn danger" onclick="clearNotes()">Clear Notes</button>
+              </div>
+            </div>
+
+            <div class="timeline" id="timeline"></div>
+            <div class="empty" id="empty">No timeline events yet.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const API_BASE = "http://localhost:8080";
+  let CASE_ID = "";
+  let EDIT_ID = null;
+  let EVENTS = [];
+
+  function fmt(dt){
+    try { return new Date(dt).toLocaleString(); }
+    catch(e){ return dt || "—"; }
+  }
+
+  function logout(){}
+
+  async function fetchJson(url, options = {}){
+    const res = await fetch(url, options);
+    if(!res.ok){
+      const errText = await res.text().catch(() => "");
+      throw new Error(errText || `Request failed: ${res.status}`);
+    }
+    return await res.json();
+  }
+
+  async function findCaseBackend(caseId){
+    const res = await fetchJson(`${API_BASE}/api/cases`);
+    const cases = Array.isArray(res) ? res : (res.content || []);
+
+    return cases.find(c => {
+      const cid = c.caseId || `CK-${new Date().getFullYear()}-${String(c.id).padStart(4, "0")}`;
+      return cid.toUpperCase() === caseId.toUpperCase();
+    });
+  }
+
+  async function loadCase(){
+    const input = document.getElementById("caseIdInput").value.trim().toUpperCase();
+    if(!input){ alert("Please enter a Case ID."); return; }
+
+    try{
+      const c = await findCaseBackend(input);
+      if(!c){
+        alert("Case ID not found.");
+        return;
+      }
+
+      CASE_ID = c.caseId || `CK-${new Date().getFullYear()}-${String(c.id).padStart(4, "0")}`;
+      document.getElementById("activeCase").innerText = CASE_ID;
+      document.getElementById("caseMeta").innerText = `${c.title} • ${c.caseType || "—"} • ${c.status || "—"}`;
+
+      await loadEvents();
+      await loadNotes();
+      renderTimeline();
+    } catch(err){
+      console.error("Load Case Error:", err);
+      alert("Failed to load case from backend.");
+    }
+  }
+
+  async function loadEvents(){
+    if(!CASE_ID) return;
+    EVENTS = await fetchJson(`${API_BASE}/api/timeline?caseId=${encodeURIComponent(CASE_ID)}`);
+  }
+
+  async function addEvent(){
+    if(!CASE_ID){ alert("Load a Case ID first."); return; }
+
+    const t = document.getElementById("evTime").value;
+    const title = document.getElementById("evTitle").value.trim();
+    const tag = document.getElementById("evTag").value;
+    const desc = document.getElementById("evDesc").value.trim();
+
+    if(!t || !title){
+      alert("Date/Time and Title are required.");
+      return;
+    }
+
+    const payload = {
+      caseId: CASE_ID,
+      eventTime: t,
+      title: title,
+      tag: tag,
+      description: desc
+    };
+
+    try{
+      if(EDIT_ID){
+        await fetchJson(`${API_BASE}/api/timeline/${EDIT_ID}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        EDIT_ID = null;
+      } else {
+        await fetchJson(`${API_BASE}/api/timeline`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+      }
+
+      clearEventForm();
+      await loadEvents();
+      renderTimeline();
+    } catch(err){
+      console.error("Timeline Save Error:", err);
+      alert("Failed to save timeline event.");
+    }
+  }
+
+  function editEvent(id){
+    const item = EVENTS.find(x => x.id === id);
+    if(!item) return;
+
+    EDIT_ID = id;
+    document.getElementById("evTime").value = item.eventTime ? item.eventTime.slice(0,16) : "";
+    document.getElementById("evTitle").value = item.title || "";
+    document.getElementById("evTag").value = item.tag || "Evidence";
+    document.getElementById("evDesc").value = item.description || "";
+
+    window.scrollTo({top:0, behavior:"smooth"});
+  }
+
+  async function deleteEvent(id){
+    if(!confirm("Delete this timeline event?")) return;
+
+    try{
+      await fetchJson(`${API_BASE}/api/timeline/${id}`, {
+        method: "DELETE"
+      });
+      await loadEvents();
+      renderTimeline();
+    } catch(err){
+      console.error("Delete Timeline Error:", err);
+      alert("Failed to delete timeline event.");
+    }
+  }
+
+  function renderTimeline(){
+    const wrap = document.getElementById("timeline");
+    const empty = document.getElementById("empty");
+    wrap.innerHTML = "";
+
+    if(!CASE_ID){
+      empty.style.display = "block";
+      empty.innerText = "Load a Case ID to manage timeline.";
+      return;
+    }
+
+    if(!EVENTS.length){
+      empty.style.display = "block";
+      empty.innerText = "No timeline events yet.";
+      return;
+    }
+
+    empty.style.display = "none";
+
+    EVENTS.forEach(e => {
+      const div = document.createElement("div");
+      div.className = "event";
+      div.innerHTML = `
+        <div class="eventLeft">
+          <div class="eventTitle">${e.title}</div>
+          <div class="eventMeta">
+            <span class="pill">${fmt(e.eventTime)}</span>
+            <span class="pill tag">${e.tag || ""}</span>
+          </div>
+          ${e.description ? `<div class="eventDesc">${e.description}</div>` : ``}
+        </div>
+        <div class="eventRight">
+          <button class="btn sm primary" onclick="editEvent(${e.id})">Edit</button>
+          <button class="btn sm danger" onclick="deleteEvent(${e.id})">Delete</button>
+        </div>
+      `;
+      wrap.appendChild(div);
+    });
+  }
+
+  function clearEventForm(){
+    document.getElementById("evTime").value = "";
+    document.getElementById("evTitle").value = "";
+    document.getElementById("evTag").value = "Evidence";
+    document.getElementById("evDesc").value = "";
+    EDIT_ID = null;
+  }
+
+  async function loadNotes(){
+    if(!CASE_ID) return;
+    try{
+      const note = await fetchJson(`${API_BASE}/api/timeline/notes?caseId=${encodeURIComponent(CASE_ID)}`);
+      document.getElementById("quickNotes").value = note?.notes || "";
+    } catch(err){
+      document.getElementById("quickNotes").value = "";
+    }
+  }
+
+  async function saveNotes(){
+    if(!CASE_ID){ alert("Load a Case ID first."); return; }
+
+    const txt = document.getElementById("quickNotes").value || "";
+
+    try{
+      await fetchJson(`${API_BASE}/api/timeline/notes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          caseId: CASE_ID,
+          notes: txt
+        })
+      });
+      alert("Notes saved.");
+    } catch(err){
+      console.error("Save Notes Error:", err);
+      alert("Failed to save notes.");
+    }
+  }
+
+  async function clearNotes(){
+    if(!CASE_ID){ alert("Load a Case ID first."); return; }
+    if(!confirm("Clear quick notes for this case?")) return;
+    document.getElementById("quickNotes").value = "";
+    await saveNotes();
+  }
+
+  function openCase(){
+    if(!CASE_ID){ alert("Load a Case ID first."); return; }
+    window.location.href = `case-detail.html?caseId=${encodeURIComponent(CASE_ID)}`;
+  }
+
+  function isMobile(){ return window.matchMedia("(max-width: 980px)").matches; }
+
+  function openSidebar(){
+    const sb = document.getElementById("sidebar");
+    const ov = document.getElementById("overlay");
+    sb.classList.remove("closed");
+    sb.classList.add("open");
+    ov.classList.add("show");
+    if(!isMobile()) document.getElementById("main").classList.remove("full");
+  }
+
+  function closeSidebar(){
+    const sb = document.getElementById("sidebar");
+    const ov = document.getElementById("overlay");
+    sb.classList.add("closed");
+    sb.classList.remove("open");
+    ov.classList.remove("show");
+    document.getElementById("main").classList.add("full");
+  }
+
+  function toggleSidebar(){
+    const sb = document.getElementById("sidebar");
+    if(sb.classList.contains("closed")) openSidebar();
+    else closeSidebar();
+  }
+
+  function initSidebar(){
+    if(isMobile()){
+      closeSidebar();
+    } else {
+      const sb = document.getElementById("sidebar");
+      sb.classList.remove("closed");
+      document.getElementById("main").classList.remove("full");
+      document.getElementById("overlay").classList.remove("show");
+    }
+  }
+
+  async function initPage(){
+    initSidebar();
+    window.addEventListener("resize", initSidebar);
+
+    const params = new URLSearchParams(location.search);
+    const qId = (params.get("caseId") || "").trim().toUpperCase();
+    if(qId){
+      document.getElementById("caseIdInput").value = qId;
+      await loadCase();
+    } else {
+      document.getElementById("empty").style.display = "block";
+      document.getElementById("empty").innerText = "Load a Case ID to start adding events.";
+    }
+  }
+
+  initPage();
+</script>
+
+</body>
+</html>

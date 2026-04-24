@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TraceKit - Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{
+      --bg:#0b1020;
+      --panel:#0f1730;
+      --card:#101b36;
+      --text:#eaf0ff;
+      --muted:#a9b6d6;
+      --line:rgba(255,255,255,.10);
+      --primary:#5b8cff;
+      --ok:#39d98a;
+      --warn:#ffc542;
+      --danger:#ff5b6b;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      color:var(--text);
+      background:
+        radial-gradient(1200px 600px at 25% -10%, rgba(91,140,255,.25), transparent),
+        radial-gradient(900px 500px at 95% 10%, rgba(57,217,138,.18), transparent),
+        var(--bg);
+    }
+    a{color:inherit;text-decoration:none}
+
+    .app{min-height:100vh; display:flex;}
+    .sidebar{
+      width: 280px;
+      background: rgba(15,23,48,.60);
+      backdrop-filter: blur(10px);
+      border-right: 1px solid var(--line);
+      padding: 18px;
+      position: fixed;
+      left:0; top:0; bottom:0;
+      transform: translateX(0);
+      transition: transform .25s ease;
+      z-index: 40;
+    }
+    .sidebar.closed{ transform: translateX(-105%); }
+
+    .overlay{
+      position: fixed;
+      inset:0;
+      background: rgba(0,0,0,.45);
+      z-index: 35;
+      display:none;
+    }
+    .overlay.show{display:block;}
+
+    .main{
+      flex: 1;
+      margin-left: 280px;
+      min-height:100vh;
+      display:flex;
+      flex-direction:column;
+      transition: margin-left .25s ease;
+    }
+    .main.full{ margin-left: 0; }
+
+    .topbar{
+      position: sticky;
+      top:0;
+      z-index: 30;
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(11,16,32,.60);
+      backdrop-filter: blur(10px);
+    }
+    .leftTop{ display:flex; align-items:center; gap:12px; }
+    .crumb{font-size:12px; color: var(--muted)}
+    .title{font-size:16px; font-weight:900; margin:2px 0 0 0}
+
+    .menuBtn{
+      width: 44px; height: 44px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      cursor:pointer;
+      display:grid;
+      place-items:center;
+    }
+    .menuBtn:hover{background: rgba(255,255,255,.10)}
+    .burger{ width: 18px; display:flex; flex-direction:column; gap:4px; }
+    .burger span{ height:2px; background: rgba(234,240,255,.9); border-radius: 999px; display:block; }
+
+    .topActions{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .input{
+      background: rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.12);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:14px;
+      outline:none;
+      min-width: 260px;
+    }
+    .btn{
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:14px;
+      cursor:pointer;
+    }
+    .btn:hover{background: rgba(255,255,255,.10)}
+    .btn.primary{
+      border-color: rgba(91,140,255,.55);
+      background: rgba(91,140,255,.18);
+    }
+    .btn.danger{
+      border-color: rgba(255,91,107,.45);
+      background: rgba(255,91,107,.12);
+    }
+    .btn.sm{padding:8px 10px; border-radius:12px; font-size:12px}
+
+    .brand{display:flex; gap:12px; align-items:center; margin-bottom:18px}
+    .logo{
+      width:42px; height:42px;
+      border-radius:14px;
+      display:grid; place-items:center;
+      font-weight:900;
+      background: linear-gradient(135deg, rgba(91,140,255,.95), rgba(57,217,138,.75));
+      box-shadow: var(--shadow);
+    }
+    .brandTitle{font-weight:900}
+    .brandSub{font-size:12px; color: var(--muted)}
+    .nav{display:flex; flex-direction:column; gap:8px; margin-top:16px}
+    .nav a{
+      display:flex; gap:10px; align-items:center;
+      padding:10px 12px;
+      border-radius:14px;
+      color: var(--muted);
+      border: 1px solid transparent;
+    }
+    .nav a:hover{background: rgba(255,255,255,.05); color: var(--text)}
+    .nav a.active{
+      background: rgba(91,140,255,.12);
+      border-color: rgba(91,140,255,.35);
+      color: var(--text);
+    }
+    .hint{
+      margin-top:18px;
+      padding:12px;
+      border-radius:14px;
+      border:1px dashed rgba(255,255,255,.18);
+      color: var(--muted);
+      font-size:12px;
+      line-height:1.5;
+    }
+
+    .content{
+      padding: 20px;
+      max-width: 1250px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .pageHeader{
+      display:flex;
+      justify-content:space-between;
+      gap:12px;
+      align-items:flex-start;
+    }
+    .h2{font-size:20px; font-weight:900}
+    .muted{color: var(--muted)}
+    .grid4{display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-top:14px}
+    .grid2{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px}
+
+    .card{
+      background: rgba(16,27,54,.72);
+      border:1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding:16px;
+    }
+    .kpiLabel{font-size:12px; color: var(--muted)}
+    .kpi{font-size:30px; font-weight:900; margin-top:8px}
+    .kpiRow{display:flex; justify-content:space-between; align-items:center}
+    .pill{
+      font-size:12px;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+    }
+    .pill.ok{border-color: rgba(57,217,138,.35); background: rgba(57,217,138,.12)}
+    .pill.warn{border-color: rgba(255,197,66,.35); background: rgba(255,197,66,.12)}
+    .pill.danger{border-color: rgba(255,91,107,.35); background: rgba(255,91,107,.12)}
+
+    .sectionTitle{font-weight:900; margin-bottom:10px}
+    .table{display:flex; flex-direction:column}
+    .row{
+      display:grid;
+      grid-template-columns: 1.2fr 2fr 1fr 1fr .8fr;
+      gap:10px;
+      padding:12px 6px;
+      border-top:1px solid var(--line);
+      align-items:center;
+    }
+    .row.head{border-top:none; font-size:12px; color: var(--muted)}
+    .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;}
+    .chip{
+      display:inline-flex;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      font-size:12px;
+    }
+    .chip.open{border-color: rgba(57,217,138,.35); background: rgba(57,217,138,.12)}
+    .chip.review{border-color: rgba(255,197,66,.35); background: rgba(255,197,66,.12)}
+    .chip.closed{border-color: rgba(255,91,107,.35); background: rgba(255,91,107,.12)}
+    .empty{color: var(--muted); padding:12px}
+
+    .quickActions{ display:flex; gap:10px; flex-wrap:wrap; }
+
+    @media (max-width: 1020px){
+      .main{margin-left:0}
+      .sidebar{transform: translateX(-105%);}
+      .sidebar.open{transform: translateX(0);}
+      .overlay.show{display:block;}
+      .grid4{grid-template-columns:1fr 1fr}
+      .grid2{grid-template-columns:1fr}
+      .input{min-width: 170px}
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <aside id="sidebar" class="sidebar closed">
+      <div class="brand">
+        <div class="logo">T</div>
+        <div>
+          <div class="brandTitle">TraceKit</div>
+          <div class="brandSub">Crime Investigation</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <a class="active" href="dashboard.html">📊 Dashboard</a>
+        <a href="create-case.html">➕ Create Case</a>
+        <a href="cases.html">📁 Cases</a>
+        <a href="upload-evidence.html">📎 Upload Evidence</a>
+        <a href="verify-evidence.html">✅ Evidence Verified</a>
+        <a href="ai-analysis.html">🔍 Smart Case Review</a>
+        <a href="review-ai.html">📝 Review AI Findings</a>
+        <a href="similar-cases.html">🔎 Similar Cases</a>
+        <a href="timeline-notes.html">🗓 Add Notes/Timeline</a>
+        <a href="report.html">🧾 Generate Report</a>
+        <a href="audit.html">📜 Audit Logs</a>
+        <a href="#" onclick="logout()">🚪 Logout</a>
+      </nav>
+
+      <div class="hint">
+        Quick tip: Use the <span class="mono">Case ID</span> search
+        (e.g., <span class="mono">CK-2026-0001</span>) to open full case details instantly.
+      </div>
+    </aside>
+
+    <div id="overlay" class="overlay" onclick="closeSidebar()"></div>
+
+    <div id="main" class="main full">
+      <header class="topbar">
+        <div class="leftTop">
+          <button class="menuBtn" onclick="toggleSidebar()" aria-label="Toggle Menu">
+            <div class="burger"><span></span><span></span><span></span></div>
+          </button>
+          <div>
+            <div class="crumb">TraceKit / Dashboard</div>
+            <div class="title">Overview</div>
+          </div>
+        </div>
+
+        <div class="topActions">
+          <input id="caseSearch" class="input" placeholder="Search by Case ID (CK-2026-0001)" />
+          <button class="btn primary" onclick="openCaseById()">Search</button>
+          <a class="btn" href="create-case.html">+ Create</a>
+          <button class="btn danger" onclick="logout()">Logout</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="pageHeader">
+          <div>
+            <div class="h2">Dashboard</div>
+            <div class="muted">Key stats, quick actions, and recent cases.</div>
+          </div>
+          <div class="quickActions">
+            <button class="btn" onclick="showHelp()">Help</button>
+          </div>
+        </div>
+
+        <div class="grid4">
+          <div class="card">
+            <div class="kpiRow">
+              <div class="kpiLabel">Total Cases</div>
+              <span class="pill">All</span>
+            </div>
+            <div class="kpi" id="kpiTotal">0</div>
+          </div>
+
+          <div class="card">
+            <div class="kpiRow">
+              <div class="kpiLabel">Open Cases</div>
+              <span class="pill ok">Open</span>
+            </div>
+            <div class="kpi" id="kpiOpen">0</div>
+          </div>
+
+          <div class="card">
+            <div class="kpiRow">
+              <div class="kpiLabel">Pending Evidence</div>
+              <span class="pill warn">Verify</span>
+            </div>
+            <div class="kpi" id="kpiPending">0</div>
+          </div>
+
+          <div class="card">
+            <div class="kpiRow">
+              <div class="kpiLabel">High Priority</div>
+              <span class="pill danger">High</span>
+            </div>
+            <div class="kpi" id="kpiHigh">0</div>
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div class="card">
+            <div class="sectionTitle">Quick Actions</div>
+            <div class="muted" style="margin-bottom:12px; font-size:13px; line-height:1.5;">
+              Use these shortcuts to move quickly through the investigation workflow.
+            </div>
+<div class="card">
+  <div class="sectionTitle">Monthly Case Distribution</div>
+  <canvas id="caseChart" height="200"></canvas>
+</div>
+            <div class="quickActions">
+              <a class="btn primary" href="create-case.html">➕ Create New Case</a>
+              <a class="btn" href="upload-evidence.html">📎 Upload Evidence</a>
+              <a class="btn" href="ai-analysis.html">🔍 Smart Case Review</a>
+              <a class="btn" href="report.html">🧾 Generate Report</a>
+            </div>
+
+            <div class="hint" style="margin-top:14px;">
+              Note: This interface is designed for structured case handling and traceability. All actions can be linked to secure storage and verified logs.
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="sectionTitle">Recent Cases</div>
+            <div class="table" id="recentCases">
+              <div class="row head">
+                <div>Case ID</div><div>Title</div><div>Status</div><div>Priority</div><div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+<script>
+  /* ===== SESSION PROTECTION ===== */
+  if(localStorage.getItem("tk_logged_in") !== "true"){
+    window.location.href = "./login.html";
+  }
+
+  const API_BASE = "http://localhost:8080";
+
+  let ALL_CASES = [];
+  let ALL_EVIDENCE = [];
+
+  function uid(){ return (crypto?.randomUUID ? crypto.randomUUID() : ("id-"+Math.random().toString(16).slice(2))); }
+  function nowISO(){ return new Date().toISOString(); }
+
+  function getAudit(){ return JSON.parse(localStorage.getItem("tk_audit") || "[]"); }
+  function setAudit(v){ localStorage.setItem("tk_audit", JSON.stringify(v)); }
+
+  function logAudit(action, caseId, details){
+    const logs = getAudit();
+    logs.unshift({
+      id: uid(),
+      time: nowISO(),
+      action,
+      caseId: caseId || "",
+      actor: localStorage.getItem("tk_user") || "investigator",
+      details: details || ""
+    });
+    setAudit(logs);
+  }
+
+  async function fetchJson(url, options = {}){
+    const res = await fetch(url, options);
+    if(!res.ok){
+      const errText = await res.text().catch(() => "");
+      throw new Error(errText || `Request failed: ${res.status}`);
+    }
+    return await res.json();
+  }
+
+  function deriveCaseId(c){
+    if(c.caseId) return c.caseId;
+    if(c.id != null){
+      const year = new Date().getFullYear();
+      return `CK-${year}-${String(c.id).padStart(4, "0")}`;
+    }
+    return "";
+  }
+
+  function normalizeCase(c){
+    return {
+      id: c.id ?? null,
+      caseId: deriveCaseId(c),
+      title: c.title || c.caseName || "-",
+      status: c.status || "Open",
+      priority: c.priority || "Low",
+      createdAt: c.createdAt || c.created_at || nowISO(),
+      description: c.description || "",
+      caseType: c.caseType || ""
+    };
+  }
+
+  function normalizeEvidence(e){
+    return {
+      id: e.evidenceId ?? e.id ?? null,
+      caseId: e.caseId ?? "",
+      fileName: e.fileName || e.title || "",
+      filePath: e.filePath || "",
+      status: e.status || "Pending",
+      uploadedAt: e.uploadedAt || e.createdAt || nowISO()
+    };
+  }
+
+  async function fetchAllCases(){
+  let page = 0;
+  let all = [];
+
+  while(true){
+    const data = await fetchJson(`${API_BASE}/api/cases?page=${page}&size=50`);
+    const content = data.content || [];
+
+    all = all.concat(content);
+
+    if(data.last === true) break;
+    page++;
+  }
+
+  return all;
+}
+
+async function fetchAllEvidence(){
+  let page = 0;
+  let all = [];
+
+  while(true){
+    const data = await fetchJson(`${API_BASE}/api/evidence?page=${page}&size=50`);
+    const content = data.content || [];
+
+    all = all.concat(content);
+
+    if(data.last === true) break;
+    page++;
+  }
+
+  return all;
+}
+
+async function loadDashboardData(){
+  const [cases, evidence] = await Promise.all([
+    fetchAllCases(),
+    fetchAllEvidence()
+  ]);
+
+  ALL_CASES = cases.map(normalizeCase);
+  ALL_EVIDENCE = evidence.map(normalizeEvidence);
+}
+
+  function renderCaseDistribution(){
+    const cases = ALL_CASES;
+
+    let murder = 0;
+    let fraud = 0;
+    let cyber = 0;
+
+    cases.forEach(c => {
+      const text = `${c.title} ${c.caseType} ${c.description}`.toLowerCase();
+
+      if(text.includes("murder")) murder++;
+      else if(text.includes("fraud")) fraud++;
+      else cyber++;
+    });
+
+    const ctx = document.getElementById("caseChart");
+
+    if(window.caseChartInstance){
+      window.caseChartInstance.destroy();
+    }
+
+    window.caseChartInstance = new Chart(ctx, {
+      type: "doughnut",
+      data: {
+        labels: ["Murder", "Fraud", "Cybercrime"],
+        datasets: [{
+          data: [murder, fraud, cyber],
+          backgroundColor: [
+            "#ff5b6b",
+            "#ffc542",
+            "#5b8cff"
+          ]
+        }]
+      },
+      options: {
+        plugins: {
+          legend: {
+            labels: { color: "#ffffff" }
+          }
+        }
+      }
+    });
+  }
+
+  function computeStats(){
+    const total = ALL_CASES.length;
+    const open = ALL_CASES.filter(c => c.status === "Open").length;
+    const high = ALL_CASES.filter(c => c.priority === "High").length;
+
+    const pendingEvidence = ALL_EVIDENCE.filter(e =>
+      e.status === "Pending" || e.status === "Pending Verification"
+    ).length;
+
+    return { total, open, high, pendingEvidence };
+  }
+
+  function renderKPIs(s){
+    document.getElementById("kpiTotal").innerText = s.total;
+    document.getElementById("kpiOpen").innerText = s.open;
+    document.getElementById("kpiHigh").innerText = s.high;
+    document.getElementById("kpiPending").innerText = s.pendingEvidence;
+  }
+
+  function statusChip(status){
+    if(status === "Open") return `<span class="chip open">Open</span>`;
+    if(status === "Under Review") return `<span class="chip review">Under Review</span>`;
+    return `<span class="chip closed">${status || "Closed"}</span>`;
+  }
+
+  function priorityChip(p){
+    if(p === "High") return `<span class="chip closed">High</span>`;
+    if(p === "Medium") return `<span class="chip review">Medium</span>`;
+    return `<span class="chip open">Low</span>`;
+  }
+
+  function renderRecentCases(){
+    const wrap = document.getElementById("recentCases");
+    wrap.querySelectorAll(".row.data, .empty").forEach(n => n.remove());
+
+    const cases = [...ALL_CASES]
+      .sort((a,b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+      .slice(0, 6);
+
+    if(!cases.length){
+      const div = document.createElement("div");
+      div.className = "empty";
+      div.innerText = "No cases found.";
+      wrap.appendChild(div);
+      return;
+    }
+
+    cases.forEach(c => {
+      const row = document.createElement("div");
+      row.className = "row data";
+      row.innerHTML = `
+        <div class="mono">${c.caseId}</div>
+        <div>${c.title}</div>
+        <div>${statusChip(c.status)}</div>
+        <div>${priorityChip(c.priority)}</div>
+        <div><button class="btn sm" onclick="openCaseByObject(${encodeURIComponent(JSON.stringify(c))})">Open</button></div>
+      `;
+      wrap.appendChild(row);
+    });
+  }
+
+  function openCaseByObject(encodedCase){
+    const c = JSON.parse(decodeURIComponent(encodedCase));
+    openCase(c);
+  }
+
+  function openCase(c){
+    logAudit("CASE_OPENED", c.caseId, "Opened case details from dashboard");
+
+    if(c.id != null){
+      window.location.href = `case-detail.html?id=${encodeURIComponent(c.id)}`;
+      return;
+    }
+
+    window.location.href = `case-detail.html?caseId=${encodeURIComponent(c.caseId)}`;
+  }
+
+  function openCaseById(){
+    const q = document.getElementById("caseSearch").value.trim().toUpperCase();
+    if(!q){
+      alert("Enter Case ID");
+      return;
+    }
+
+    const found = ALL_CASES.find(c => (c.caseId || "").toUpperCase() === q);
+
+    if(!found){
+      logAudit("CASE_SEARCH", q, "Case ID not found");
+      alert("Case ID not found");
+      return;
+    }
+
+    logAudit("CASE_SEARCH", found.caseId, "Case ID search success");
+    openCase(found);
+  }
+
+  function showHelp(){
+    logAudit("HELP_VIEWED", "", "User opened dashboard help dialog");
+    alert(
+      "Dashboard Guide:\n\n" +
+      "• Search by Case ID to open complete case details.\n" +
+      "• Use Quick Actions to follow the investigation workflow.\n" +
+      "• Recent Cases section shows latest active items.\n" +
+      "• Audit Logs record every important system action."
+    );
+  }
+
+  function logout(){
+    logAudit("LOGOUT", "", "User logged out from dashboard");
+    localStorage.removeItem("tk_logged_in");
+    localStorage.removeItem("tk_user");
+    window.location.href = "./login.html";
+  }
+
+  function isMobile(){ return window.matchMedia("(max-width: 1020px)").matches; }
+
+  function openSidebar(){
+    const sb = document.getElementById("sidebar");
+    const ov = document.getElementById("overlay");
+    sb.classList.remove("closed");
+    sb.classList.add("open");
+    ov.classList.add("show");
+    if(!isMobile()) document.getElementById("main").classList.remove("full");
+  }
+
+  function closeSidebar(){
+    const sb = document.getElementById("sidebar");
+    const ov = document.getElementById("overlay");
+    sb.classList.add("closed");
+    sb.classList.remove("open");
+    ov.classList.remove("show");
+    document.getElementById("main").classList.add("full");
+  }
+
+  function toggleSidebar(){
+    const sb = document.getElementById("sidebar");
+    if(sb.classList.contains("closed")) openSidebar();
+    else closeSidebar();
+  }
+
+  function initSidebar(){
+    if(isMobile()){
+      closeSidebar();
+    } else {
+      const sb = document.getElementById("sidebar");
+      sb.classList.remove("closed");
+      document.getElementById("main").classList.remove("full");
+      document.getElementById("overlay").classList.remove("show");
+    }
+  }
+
+  function renderAll(){
+    renderKPIs(computeStats());
+    renderRecentCases();
+    renderCaseDistribution();
+  }
+
+  async function initPage(){
+    initSidebar();
+
+    try{
+      await loadDashboardData();
+      renderAll();
+      logAudit("DASHBOARD_OPENED", "", "Dashboard loaded successfully");
+    } catch(err){
+      console.error("Dashboard Load Error:", err);
+
+      document.getElementById("kpiTotal").innerText = "0";
+      document.getElementById("kpiOpen").innerText = "0";
+      document.getElementById("kpiHigh").innerText = "0";
+      document.getElementById("kpiPending").innerText = "0";
+
+      const wrap = document.getElementById("recentCases");
+      if(wrap){
+        wrap.querySelectorAll(".row.data, .empty").forEach(n => n.remove());
+        const div = document.createElement("div");
+        div.className = "empty";
+        div.innerText = "Failed to load dashboard data from backend/MySQL.";
+        wrap.appendChild(div);
+      }
+    }
+
+    window.addEventListener("resize", initSidebar);
+  }
+
+  initPage();
+</script>
+
+</body>
+</html>

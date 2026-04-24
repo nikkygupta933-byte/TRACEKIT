@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TraceKit - Review AI Findings</title>
+
+<style>
+:root{
+  --bg:#0b1020;
+  --card:#101b36;
+  --text:#eaf0ff;
+  --muted:#a9b6d6;
+  --line:rgba(255,255,255,.10);
+  --primary:#5b8cff;
+  --ok:#39d98a;
+  --warn:#ffc542;
+  --danger:#ff5b6b;
+}
+body{
+  margin:0;
+  font-family:Arial, sans-serif;
+  background:var(--bg);
+  color:var(--text);
+}
+.container{
+  max-width:900px;
+  margin:40px auto;
+  padding:20px;
+}
+.card{
+  background:var(--card);
+  padding:20px;
+  border-radius:18px;
+  border:1px solid var(--line);
+}
+h2{margin-top:0}
+.muted{color:var(--muted);font-size:13px}
+.mono{font-family:monospace}
+.btn{
+  padding:10px 14px;
+  border-radius:12px;
+  border:1px solid var(--line);
+  background:rgba(255,255,255,.05);
+  color:var(--text);
+  cursor:pointer;
+  margin-right:10px;
+}
+.btn:hover{background:rgba(255,255,255,.10)}
+.btn.ok{border-color:var(--ok);background:rgba(57,217,138,.15)}
+.btn.warn{border-color:var(--warn);background:rgba(255,197,66,.15)}
+.btn.danger{border-color:var(--danger);background:rgba(255,91,107,.15)}
+textarea{
+  width:100%;
+  margin-top:10px;
+  padding:10px;
+  border-radius:12px;
+  border:1px solid var(--line);
+  background:rgba(255,255,255,.05);
+  color:var(--text);
+}
+.noteBox{
+  margin-top:15px;
+  padding:12px;
+  border-radius:14px;
+  background:rgba(255,255,255,.05);
+  border:1px solid var(--line);
+  font-size:13px;
+  white-space:pre-wrap;
+}
+.status{
+  margin-top:10px;
+  font-weight:bold;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+  <div class="card">
+    <h2>Review AI Findings</h2>
+    <div class="muted">
+      Case ID: <span class="mono" id="caseId">—</span>
+    </div>
+
+    <div id="aiResult" class="noteBox">
+      No AI result found.
+    </div>
+
+    <h3>Investigator Review</h3>
+
+    <textarea id="reviewNote" placeholder="Write your review note..."></textarea>
+
+    <div style="margin-top:15px;">
+      <button class="btn ok" onclick="approve()">Approve</button>
+      <button class="btn warn" onclick="flag()">Flag for Recheck</button>
+      <button class="btn danger" onclick="reject()">Reject</button>
+    </div>
+
+    <div class="status" id="decisionStatus"></div>
+  </div>
+</div>
+
+<script>
+const KEY_AI = "tk_ai";
+const KEY_AUDIT = "tk_audit";
+const KEY_REVIEW = "tk_ai_review";
+
+function getJSON(key, fallback){
+  return JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback));
+}
+function setJSON(key, val){
+  localStorage.setItem(key, JSON.stringify(val));
+}
+function nowISO(){
+  return new Date().toISOString();
+}
+function uid(){
+  return Math.random().toString(16).slice(2);
+}
+
+const params = new URLSearchParams(location.search);
+const CASE_ID = (params.get("caseId") || "").toUpperCase();
+document.getElementById("caseId").innerText = CASE_ID || "Not Provided";
+
+function loadAI(){
+  const aiAll = getJSON(KEY_AI,{});
+  const ai = aiAll[CASE_ID];
+  if(!ai){
+    return;
+  }
+
+  document.getElementById("aiResult").innerText =
+`Category: ${ai.category}
+Confidence: ${ai.confidence}%
+Risk Score: ${ai.riskScore}/100
+
+Summary:
+${ai.summary}
+
+Generated: ${new Date(ai.createdAt).toLocaleString()}`;
+}
+loadAI();
+
+function saveDecision(status){
+  const reviewNote = document.getElementById("reviewNote").value.trim();
+  if(!CASE_ID){ alert("Case ID missing."); return; }
+
+  const reviewAll = getJSON(KEY_REVIEW,{});
+  reviewAll[CASE_ID] = {
+    status,
+    note: reviewNote,
+    reviewedAt: nowISO()
+  };
+  setJSON(KEY_REVIEW, reviewAll);
+
+  const audit = getJSON(KEY_AUDIT,[]);
+  audit.unshift({
+    id: uid(),
+    time: nowISO(),
+    action: "AI_REVIEW_"+status,
+    caseId: CASE_ID,
+    actor: "investigator",
+    details: reviewNote
+  });
+  setJSON(KEY_AUDIT,audit);
+
+  document.getElementById("decisionStatus").innerText =
+    "Decision: " + status + " (Saved)";
+}
+
+function approve(){ saveDecision("APPROVED"); }
+function flag(){ saveDecision("FLAGGED"); }
+function reject(){ saveDecision("REJECTED"); }
+</script>
+
+</body>
+</html>

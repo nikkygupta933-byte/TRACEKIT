@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TraceKit - Cases</title>
+
+  <style>
+    :root{
+      --bg:#0b1020;
+      --panel:#0f1730;
+      --card:#101b36;
+      --text:#eaf0ff;
+      --muted:#a9b6d6;
+      --line:rgba(255,255,255,.10);
+      --primary:#5b8cff;
+      --ok:#39d98a;
+      --warn:#ffc542;
+      --danger:#ff5b6b;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      color:var(--text);
+      background:
+        radial-gradient(1200px 600px at 25% -10%, rgba(91,140,255,.25), transparent),
+        radial-gradient(900px 500px at 95% 10%, rgba(57,217,138,.18), transparent),
+        var(--bg);
+    }
+    a{color:inherit;text-decoration:none}
+
+    .app{min-height:100vh; display:flex;}
+    .sidebar{
+      width: 280px;
+      background: rgba(15,23,48,.60);
+      backdrop-filter: blur(10px);
+      border-right: 1px solid var(--line);
+      padding: 18px;
+      position: fixed;
+      left:0; top:0; bottom:0;
+      transition: transform .25s ease;
+      z-index: 40;
+      transform: translateX(0);
+    }
+    .sidebar.closed{ transform: translateX(-105%); }
+
+    .overlay{
+      position: fixed;
+      inset:0;
+      background: rgba(0,0,0,.45);
+      z-index: 35;
+      display:none;
+    }
+    .overlay.show{display:block;}
+
+    .main{
+      flex: 1;
+      margin-left: 280px;
+      min-height:100vh;
+      display:flex;
+      flex-direction:column;
+      transition: margin-left .25s ease;
+    }
+    .main.full{ margin-left:0; }
+
+    .topbar{
+      position: sticky;
+      top:0;
+      z-index: 30;
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(11,16,32,.60);
+      backdrop-filter: blur(10px);
+    }
+    .leftTop{ display:flex; align-items:center; gap:12px; }
+    .crumb{font-size:12px; color: var(--muted)}
+    .title{font-size:16px; font-weight:900; margin:2px 0 0 0}
+
+    .menuBtn{
+      width: 44px; height: 44px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      cursor:pointer;
+      display:grid;
+      place-items:center;
+    }
+    .menuBtn:hover{background: rgba(255,255,255,.10)}
+    .burger{ width: 18px; display:flex; flex-direction:column; gap:4px; }
+    .burger span{ height:2px; background: rgba(234,240,255,.9); border-radius: 999px; display:block; }
+
+    .topActions{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .btn{
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:14px;
+      cursor:pointer;
+    }
+    .btn:hover{background: rgba(255,255,255,.10)}
+    .btn.primary{
+      border-color: rgba(91,140,255,.55);
+      background: rgba(91,140,255,.18);
+    }
+    .btn.danger{
+      border-color: rgba(255,91,107,.45);
+      background: rgba(255,91,107,.12);
+    }
+    .btn.sm{padding:8px 10px; border-radius:12px; font-size:12px}
+
+    .brand{display:flex; gap:12px; align-items:center; margin-bottom:18px}
+    .logo{
+      width:42px; height:42px;
+      border-radius:14px;
+      display:grid; place-items:center;
+      font-weight:900;
+      background: linear-gradient(135deg, rgba(91,140,255,.95), rgba(57,217,138,.75));
+      box-shadow: var(--shadow);
+    }
+    .brandTitle{font-weight:900}
+    .brandSub{font-size:12px; color: var(--muted)}
+    .nav{display:flex; flex-direction:column; gap:8px; margin-top:16px}
+    .nav a{
+      display:flex; gap:10px; align-items:center;
+      padding:10px 12px;
+      border-radius:14px;
+      color: var(--muted);
+      border: 1px solid transparent;
+    }
+    .nav a:hover{background: rgba(255,255,255,.05); color: var(--text)}
+    .nav a.active{
+      background: rgba(91,140,255,.12);
+      border-color: rgba(91,140,255,.35);
+      color: var(--text);
+    }
+
+    .content{
+      padding: 20px;
+      max-width: 1250px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .pageHeader{
+      display:flex;
+      justify-content:space-between;
+      gap:12px;
+      align-items:flex-start;
+      margin-bottom: 12px;
+    }
+    .h2{font-size:20px; font-weight:900}
+    .muted{color: var(--muted)}
+
+    .card{
+      background: rgba(16,27,54,.72);
+      border:1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding:16px;
+    }
+
+    .filters{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:center;
+      margin-top: 10px;
+    }
+    .input, .select{
+      background: rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.12);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:14px;
+      outline:none;
+      min-width: 240px;
+    }
+    .select{min-width: 160px}
+    .input::placeholder{color: rgba(234,240,255,.55)}
+    .pillInfo{
+      font-size:12px;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color: var(--muted);
+    }
+
+    .tableWrap{ overflow:auto; border-radius: 16px; border:1px solid var(--line); }
+    table{
+      width:100%;
+      border-collapse: collapse;
+      min-width: 920px;
+      background: rgba(255,255,255,.02);
+    }
+    thead th{
+      text-align:left;
+      font-size:12px;
+      color: var(--muted);
+      padding:12px 12px;
+      border-bottom:1px solid var(--line);
+      background: rgba(255,255,255,.03);
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+    tbody td{
+      padding:12px 12px;
+      border-bottom:1px solid rgba(255,255,255,.06);
+      vertical-align: middle;
+    }
+    tbody tr:hover{
+      background: rgba(255,255,255,.05);
+      cursor:pointer;
+    }
+    .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;}
+    .chip{
+      display:inline-flex;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      font-size:12px;
+      white-space:nowrap;
+    }
+    .chip.open{border-color: rgba(57,217,138,.35); background: rgba(57,217,138,.12)}
+    .chip.review{border-color: rgba(255,197,66,.35); background: rgba(255,197,66,.12)}
+    .chip.closed{border-color: rgba(255,91,107,.35); background: rgba(255,91,107,.12)}
+    .chip.high{border-color: rgba(255,91,107,.35); background: rgba(255,91,107,.12)}
+    .chip.medium{border-color: rgba(255,197,66,.35); background: rgba(255,197,66,.12)}
+    .chip.low{border-color: rgba(57,217,138,.35); background: rgba(57,217,138,.12)}
+
+    .empty{
+      padding:14px;
+      color: var(--muted);
+      font-size:13px;
+    }
+
+    .pager{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:10px;
+      flex-wrap:wrap;
+      margin-top: 12px;
+    }
+    .pager .muted{font-size:12px}
+
+    @media (max-width: 1020px){
+      .main{margin-left:0}
+      .sidebar{transform: translateX(-105%);}
+      .sidebar.open{transform: translateX(0);}
+      .overlay.show{display:block;}
+      .input{min-width: 200px}
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <aside id="sidebar" class="sidebar closed">
+      <div class="brand">
+        <div class="logo">T</div>
+        <div>
+          <div class="brandTitle">TraceKit</div>
+          <div class="brandSub">Crime Investigation</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <a href="dashboard.html">📊 Dashboard</a>
+        <a href="create-case.html">➕ Create Case</a>
+        <a class="active" href="cases.html">📁 Cases</a>
+        <a href="audit.html">📜 Audit Logs</a>
+        <a href="login.html" onclick="logout()">🚪 Logout</a>
+      </nav>
+    </aside>
+
+    <div id="overlay" class="overlay" onclick="closeSidebar()"></div>
+
+    <div id="main" class="main full">
+      <header class="topbar">
+        <div class="leftTop">
+          <button class="menuBtn" onclick="toggleSidebar()" aria-label="Toggle Menu">
+            <div class="burger"><span></span><span></span><span></span></div>
+          </button>
+          <div>
+            <div class="crumb">TraceKit / Cases</div>
+            <div class="title">All Cases</div>
+          </div>
+        </div>
+
+        <div class="topActions">
+          <a class="btn primary" href="create-case.html">+ Create</a>
+          <button class="btn" onclick="exportCSV()">Export CSV</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="pageHeader">
+          <div>
+            <div class="h2">Case List</div>
+            <div class="muted">Search, filter, sort, and open case details.</div>
+          </div>
+          <div class="pillInfo" id="countPill">0 cases</div>
+        </div>
+
+        <div class="card">
+          <div class="filters">
+            <input id="q" class="input" placeholder="Search by Case ID, title, or keywords..." />
+
+            <select id="status" class="select">
+              <option value="">Status: All</option>
+              <option>Open</option>
+              <option>Under Review</option>
+              <option>Closed</option>
+            </select>
+
+            <select id="priority" class="select">
+              <option value="">Priority: All</option>
+              <option>High</option>
+              <option>Medium</option>
+              <option>Low</option>
+            </select>
+
+            <select id="sort" class="select">
+              <option value="newest">Sort: Newest</option>
+              <option value="oldest">Sort: Oldest</option>
+              <option value="id">Sort: Case ID</option>
+              <option value="priority">Sort: Priority</option>
+              <option value="title">Sort: Title</option>
+            </select>
+
+            <button class="btn" onclick="clearFilters()">Clear</button>
+          </div>
+
+          <div style="height:12px"></div>
+
+          <div class="tableWrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:140px;">Case ID</th>
+                  <th>Title</th>
+                  <th style="width:160px;">Status</th>
+                  <th style="width:140px;">Priority</th>
+                  <th style="width:220px;">Created</th>
+                  <th style="width:220px;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="tbody"></tbody>
+            </table>
+            <div id="empty" class="empty" style="display:none;">No cases match your filters.</div>
+          </div>
+
+          <div class="pager">
+            <div class="muted" id="pagerInfo">Showing 0-0 of 0</div>
+            <div style="display:flex; gap:10px; align-items:center;">
+              <button class="btn sm" onclick="prevPage()">← Prev</button>
+              <span class="pillInfo" id="pagePill">Page 1</span>
+              <button class="btn sm" onclick="nextPage()">Next →</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+<script>
+  const API_BASE = "http://localhost:8080";
+
+  let page = 1;
+  const PAGE_SIZE = 6;
+  let allCases = [];
+
+  function statusChip(s){
+    if(s === "Open") return `<span class="chip open">Open</span>`;
+    if(s === "Under Review") return `<span class="chip review">Under Review</span>`;
+    return `<span class="chip closed">${s || "Closed"}</span>`;
+  }
+
+  function priorityChip(p){
+    const k = (p || "").toLowerCase();
+    return `<span class="chip ${k}">${p || "-"}</span>`;
+  }
+
+  function fmt(dt){
+    try { return new Date(dt).toLocaleString(); }
+    catch(e){ return dt || "-"; }
+  }
+
+  function priorityRank(p){
+    if(p === "High") return 3;
+    if(p === "Medium") return 2;
+    if(p === "Low") return 1;
+    return 0;
+  }
+
+  function deriveCaseId(c){
+    if(c.caseId) return c.caseId;
+    if(c.id != null){
+      const year = new Date().getFullYear();
+      return `CK-${year}-${String(c.id).padStart(4, "0")}`;
+    }
+    return "-";
+  }
+
+  async function loadCasesFromBackend(){
+    const res = await fetch(`${API_BASE}/api/cases`);
+
+    if(!res.ok){
+      const errText = await res.text().catch(() => "");
+      throw new Error(errText || "Failed to load cases");
+    }
+
+    const data = await res.json();
+    const rawCases = Array.isArray(data) ? data : (data.content || []);
+
+    allCases = rawCases.map(c => ({
+      id: c.id,
+      caseId: deriveCaseId(c),
+      title: c.title || c.caseName || "-",
+      status: c.status || "Open",
+      priority: c.priority || "-",
+      createdAt: c.createdAt || c.created_at || "",
+      description: c.description || ""
+    }));
+
+    applyAll();
+  }
+
+  function applyAll(){
+    const q = document.getElementById("q").value.trim().toLowerCase();
+    const status = document.getElementById("status").value;
+    const priority = document.getElementById("priority").value;
+    const sort = document.getElementById("sort").value;
+
+    let filtered = allCases.filter(c => {
+      const text = `${c.caseId || ""} ${c.title || ""} ${c.description || ""} ${c.status || ""} ${c.priority || ""}`.toLowerCase();
+      const okQ = !q || text.includes(q);
+      const okS = !status || c.status === status;
+      const okP = !priority || c.priority === priority;
+      return okQ && okS && okP;
+    });
+
+    filtered.sort((a,b)=>{
+      if(sort === "newest") return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+      if(sort === "oldest") return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+      if(sort === "id") return (a.caseId || "").localeCompare(b.caseId || "");
+      if(sort === "title") return (a.title || "").localeCompare(b.title || "");
+      if(sort === "priority") return priorityRank(b.priority) - priorityRank(a.priority);
+      return 0;
+    });
+
+    document.getElementById("countPill").innerText = `${filtered.length} case(s)`;
+
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    if(page > totalPages) page = totalPages;
+    if(page < 1) page = 1;
+
+    const startIdx = (page - 1) * PAGE_SIZE;
+    const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+    renderTable(pageItems);
+
+    const from = total ? (startIdx + 1) : 0;
+    const to = total ? (startIdx + pageItems.length) : 0;
+    document.getElementById("pagerInfo").innerText = `Showing ${from}-${to} of ${total}`;
+    document.getElementById("pagePill").innerText = `Page ${page} / ${totalPages}`;
+    document.getElementById("empty").style.display = pageItems.length ? "none" : "block";
+  }
+
+  function renderTable(items){
+    const tbody = document.getElementById("tbody");
+    tbody.innerHTML = "";
+
+    items.forEach(c => {
+      const tr = document.createElement("tr");
+      tr.onclick = () => openCase(c);
+
+      tr.innerHTML = `
+        <td class="mono">${c.caseId || "-"}</td>
+        <td>${c.title || "-"}</td>
+        <td>${statusChip(c.status)}</td>
+        <td>${priorityChip(c.priority)}</td>
+        <td>${fmt(c.createdAt)}</td>
+        <td>
+          <button class="btn sm" onclick="event.stopPropagation(); openCase(${JSON.stringify(c).replace(/"/g, '&quot;')})">Open</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function openCase(c){
+    if(c.id != null){
+      window.location.href = `case-detail.html?id=${encodeURIComponent(c.id)}`;
+      return;
+    }
+    if(c.caseId){
+      window.location.href = `case-detail.html?caseId=${encodeURIComponent(c.caseId)}`;
+    }
+  }
+
+  function clearFilters(){
+    document.getElementById("q").value = "";
+    document.getElementById("status").value = "";
+    document.getElementById("priority").value = "";
+    document.getElementById("sort").value = "newest";
+    page = 1;
+    applyAll();
+  }
+
+  function prevPage(){
+    page--;
+    applyAll();
+  }
+
+  function nextPage(){
+    page++;
+    applyAll();
+  }
+
+  function exportCSV(){
+    const header = ["id","caseId","title","status","priority","createdAt","description"];
+    const rows = allCases.map(c =>
+      header.map(k => `"${String(c[k] ?? "").replaceAll('"','""')}"`).join(",")
+    );
+    const csv = header.join(",") + "\n" + rows.join("\n");
+
+    const blob = new Blob([csv], {type:"text/csv;charset=utf-8;"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "tracekit_cases.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function logout(){}
+
+  function isMobile(){ return window.matchMedia("(max-width: 1020px)").matches; }
+
+  function openSidebar(){
+    const sb = document.getElementById("sidebar");
+    const ov = document.getElementById("overlay");
+    sb.classList.remove("closed");
+    sb.classList.add("open");
+    ov.classList.add("show");
+    if(!isMobile()) document.getElementById("main").classList.remove("full");
+  }
+
+  function closeSidebar(){
+    const sb = document.getElementById("sidebar");
+    const ov = document.getElementById("overlay");
+    sb.classList.add("closed");
+    sb.classList.remove("open");
+    ov.classList.remove("show");
+    document.getElementById("main").classList.add("full");
+  }
+
+  function toggleSidebar(){
+    const sb = document.getElementById("sidebar");
+    if(sb.classList.contains("closed")) openSidebar();
+    else closeSidebar();
+  }
+
+  function initSidebar(){
+    if(isMobile()){
+      closeSidebar();
+    } else {
+      const sb = document.getElementById("sidebar");
+      sb.classList.remove("closed");
+      document.getElementById("main").classList.remove("full");
+      document.getElementById("overlay").classList.remove("show");
+    }
+  }
+
+  function wire(){
+    ["q","status","priority","sort"].forEach(id => {
+      document.getElementById(id).addEventListener("input", () => {
+        page = 1;
+        applyAll();
+      });
+      document.getElementById(id).addEventListener("change", () => {
+        page = 1;
+        applyAll();
+      });
+    });
+  }
+
+  async function initPage(){
+    initSidebar();
+    wire();
+
+    try{
+      await loadCasesFromBackend();
+    }catch(err){
+      console.error("Cases Load Error:", err);
+      document.getElementById("tbody").innerHTML = "";
+      document.getElementById("empty").style.display = "block";
+      document.getElementById("empty").innerText = "Failed to load cases from backend/MySQL.";
+      document.getElementById("countPill").innerText = "0 cases";
+      document.getElementById("pagerInfo").innerText = "Showing 0-0 of 0";
+      document.getElementById("pagePill").innerText = "Page 1 / 1";
+    }
+
+    window.addEventListener("resize", initSidebar);
+  }
+
+  initPage();
+</script>
+
+</body>
+</html>

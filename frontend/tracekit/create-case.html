@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TraceKit - Create Case</title>
+
+  <style>
+    :root{
+      --bg:#0b1020;
+      --panel:#0f1730;
+      --card:#101b36;
+      --text:#eaf0ff;
+      --muted:#a9b6d6;
+      --line:rgba(255,255,255,.10);
+      --primary:#5b8cff;
+      --ok:#39d98a;
+      --warn:#ffc542;
+      --danger:#ff5b6b;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      color:var(--text);
+      background:
+        radial-gradient(1200px 600px at 25% -10%, rgba(91,140,255,.25), transparent),
+        radial-gradient(900px 500px at 95% 10%, rgba(57,217,138,.18), transparent),
+        var(--bg);
+    }
+    a{color:inherit;text-decoration:none}
+
+    /* ===== Layout ===== */
+    .app{min-height:100vh; display:flex;}
+    .sidebar{
+      width: 280px;
+      background: rgba(15,23,48,.60);
+      backdrop-filter: blur(10px);
+      border-right: 1px solid var(--line);
+      padding: 18px;
+      position: fixed;
+      left:0; top:0; bottom:0;
+      transition: transform .25s ease;
+      z-index: 40;
+      transform: translateX(0);
+    }
+    .sidebar.closed{ transform: translateX(-105%); }
+
+    .overlay{
+      position: fixed;
+      inset:0;
+      background: rgba(0,0,0,.45);
+      z-index: 35;
+      display:none;
+    }
+    .overlay.show{display:block;}
+
+    .main{
+      flex: 1;
+      margin-left: 280px;
+      min-height:100vh;
+      display:flex;
+      flex-direction:column;
+      transition: margin-left .25s ease;
+    }
+    .main.full{ margin-left:0; }
+
+    /* ===== Topbar ===== */
+    .topbar{
+      position: sticky;
+      top:0;
+      z-index: 30;
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(11,16,32,.60);
+      backdrop-filter: blur(10px);
+    }
+    .leftTop{ display:flex; align-items:center; gap:12px; }
+    .crumb{font-size:12px; color: var(--muted)}
+    .title{font-size:16px; font-weight:900; margin:2px 0 0 0}
+
+    .menuBtn{
+      width: 44px; height: 44px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      cursor:pointer;
+      display:grid;
+      place-items:center;
+    }
+    .menuBtn:hover{background: rgba(255,255,255,.10)}
+    .burger{ width: 18px; display:flex; flex-direction:column; gap:4px; }
+    .burger span{ height:2px; background: rgba(234,240,255,.9); border-radius: 999px; display:block; }
+
+    .topActions{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+
+    .btn{
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:14px;
+      cursor:pointer;
+    }
+    .btn:hover{background: rgba(255,255,255,.10)}
+    .btn.primary{
+      border-color: rgba(91,140,255,.55);
+      background: rgba(91,140,255,.18);
+    }
+    .btn.ghost{
+      background: transparent;
+    }
+    .btn:disabled{opacity:.7; cursor:not-allowed}
+
+    /* ===== Sidebar ===== */
+    .brand{display:flex; gap:12px; align-items:center; margin-bottom:18px}
+    .logo{
+      width:42px; height:42px;
+      border-radius:14px;
+      display:grid; place-items:center;
+      font-weight:900;
+      background: linear-gradient(135deg, rgba(91,140,255,.95), rgba(57,217,138,.75));
+      box-shadow: var(--shadow);
+    }
+    .brandTitle{font-weight:900}
+    .brandSub{font-size:12px; color: var(--muted)}
+    .nav{display:flex; flex-direction:column; gap:8px; margin-top:16px}
+    .nav a{
+      display:flex; gap:10px; align-items:center;
+      padding:10px 12px;
+      border-radius:14px;
+      color: var(--muted);
+      border: 1px solid transparent;
+    }
+    .nav a:hover{background: rgba(255,255,255,.05); color: var(--text)}
+    .nav a.active{
+      background: rgba(91,140,255,.12);
+      border-color: rgba(91,140,255,.35);
+      color: var(--text);
+    }
+
+    /* ===== Content ===== */
+    .content{
+      padding: 20px;
+      max-width: 1050px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .pageHeader{
+      display:flex;
+      justify-content:space-between;
+      gap:12px;
+      align-items:flex-start;
+      margin-bottom: 12px;
+    }
+    .h2{font-size:20px; font-weight:900}
+    .muted{color: var(--muted); font-size:13px; line-height:1.5}
+
+    .card{
+      background: rgba(16,27,54,.72);
+      border:1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding:16px;
+    }
+
+    .grid2{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+    @media (max-width: 900px){ .grid2{grid-template-columns:1fr} }
+
+    .field{display:flex; flex-direction:column; gap:6px; margin-bottom:12px}
+    label{font-size:12px; color: var(--muted)}
+    input, select, textarea{
+      background: rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.12);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:14px;
+      outline:none;
+      font-size:14px;
+    }
+    input:focus, select:focus, textarea:focus{ border-color: rgba(91,140,255,.55); }
+    textarea{min-height:110px; resize: vertical}
+
+    .pill{
+      display:inline-flex;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      font-size:12px;
+      color: var(--muted);
+    }
+    .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;}
+
+    .formActions{
+      display:flex; gap:10px; flex-wrap:wrap;
+      margin-top:10px;
+      justify-content:flex-end;
+    }
+
+    .msg{
+      margin-top:10px;
+      padding:10px 12px;
+      border-radius:14px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.05);
+      color: var(--muted);
+      display:none;
+      line-height:1.5;
+      font-size:13px;
+    }
+    .msg.show{display:block}
+    .msg.ok{border-color: rgba(57,217,138,.35); background: rgba(57,217,138,.10)}
+    .msg.err{border-color: rgba(255,91,107,.35); background: rgba(255,91,107,.10)}
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar closed">
+      <div class="brand">
+        <div class="logo">T</div>
+        <div>
+          <div class="brandTitle">TraceKit</div>
+          <div class="brandSub">Crime Investigation</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <a href="dashboard.html">📊 Dashboard</a>
+        <a class="active" href="create-case.html">➕ Create Case</a>
+        <a href="cases.html">📁 Cases</a>
+        <a href="audit.html">📜 Audit Logs</a>
+        <a href="login.html" onclick="logout()">🚪 Logout</a>
+      </nav>
+    </aside>
+
+    <div id="overlay" class="overlay" onclick="closeSidebar()"></div>
+
+    <!-- Main -->
+    <div id="main" class="main full">
+      <header class="topbar">
+        <div class="leftTop">
+          <button class="menuBtn" onclick="toggleSidebar()" aria-label="Toggle Menu">
+            <div class="burger"><span></span><span></span><span></span></div>
+          </button>
+          <div>
+            <div class="crumb">TraceKit / Create Case</div>
+            <div class="title">Register New Case</div>
+          </div>
+        </div>
+
+        <div class="topActions">
+          <a class="btn" href="cases.html">View Cases</a>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="pageHeader">
+          <div>
+            <div class="h2">Create Case</div>
+            <div class="muted">
+              Fill the case details carefully. A unique Case ID will be generated automatically and used across evidence,
+              analysis, reporting, and audit history.
+            </div>
+          </div>
+          <div class="pill">
+            New Case ID: <span class="mono" id="caseIdPreview" style="margin-left:8px; color: var(--text); font-weight:800;"></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <form id="caseForm">
+            <div class="grid2">
+              <div class="field">
+                <label>Case Title *</label>
+                <input id="title" type="text" placeholder="e.g., OTP Fraud & Bank Debit" required />
+              </div>
+
+              <div class="field">
+                <label>Case Type *</label>
+                <select id="caseType" required>
+                  <option value="" disabled selected>Select case type</option>
+                  <option>Cyber Fraud</option>
+                  <option>Account Hacking</option>
+                  <option>Phishing / Social Engineering</option>
+                  <option>Harassment / Threat</option>
+                  <option>Identity Theft</option>
+                  <option>Other</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label>Priority *</label>
+                <select id="priority" required>
+                  <option value="" disabled selected>Select priority</option>
+                  <option>High</option>
+                  <option>Medium</option>
+                  <option>Low</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label>Location (City/State)</label>
+                <input id="location" type="text" placeholder="e.g., Aligarh, UP" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Case Description *</label>
+              <textarea id="description" placeholder="Write brief incident summary, time, platform, and key details..." required></textarea>
+            </div>
+
+            <div class="field">
+              <label>Complainant / Victim Name (optional)</label>
+              <input id="complainant" type="text" placeholder="e.g., Alam Ara" />
+            </div>
+
+            <div class="formActions">
+              <button type="button" class="btn ghost" onclick="resetForm()">Reset</button>
+              <button id="createBtn" type="submit" class="btn primary">Create Case</button>
+            </div>
+
+            <div id="msg" class="msg"></div>
+          </form>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+<script>
+  const API_BASE = "http://localhost:8080";
+
+  function showMsg(text, type){
+    const box = document.getElementById("msg");
+    box.className = "msg show " + (type || "");
+    box.innerText = text;
+  }
+
+  function clearMsg(){
+    const box = document.getElementById("msg");
+    box.className = "msg";
+    box.innerText = "";
+  }
+
+  function setCreateButtonLoading(isLoading){
+    const createBtn = document.getElementById("createBtn");
+    createBtn.disabled = isLoading;
+    createBtn.innerText = isLoading ? "Creating..." : "Create Case";
+  }
+
+  function resetForm(){
+    document.getElementById("caseForm").reset();
+    clearMsg();
+  }
+
+  document.getElementById("caseForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    clearMsg();
+    setCreateButtonLoading(true);
+
+    const title = document.getElementById("title").value.trim();
+    const caseType = document.getElementById("caseType").value;
+    const priority = document.getElementById("priority").value;
+    const location = document.getElementById("location").value.trim();
+    const description = document.getElementById("description").value.trim();
+    const complainant = document.getElementById("complainant").value.trim();
+
+    // 🔴 Validation
+    if(!title || !caseType || !priority || !description){
+      showMsg("Please fill all required fields (*)", "err");
+      setCreateButtonLoading(false);
+      return;
+    }
+
+    // ✅ CORRECT PAYLOAD (NO createdAt)
+    const payload = {
+      title: title,
+      caseType: caseType,
+      priority: priority,
+      location: location,
+      description: description,
+      complainant: complainant,
+      status: "Open"
+    };
+
+    try {
+      const res = await fetch(`${API_BASE}/api/cases`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(errText || "Failed");
+      }
+
+      const data = await res.json();
+
+      showMsg("Case created successfully ✅", "ok");
+
+      // redirect after success
+      setTimeout(() => {
+        if(data.id){
+          window.location.href = `case-detail.html?id=${data.id}`;
+        } else {
+          window.location.href = "cases.html";
+        }
+      }, 800);
+
+    } catch (err) {
+      console.error("Create Case Error:", err);
+      showMsg("Failed to save case in backend/MySQL ❌", "err");
+      setCreateButtonLoading(false);
+    }
+  });
+</script>
+
+</body>
+</html>
