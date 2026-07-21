@@ -84,11 +84,7 @@ Open the frontend folder and launch the project in your preferred development en
 
 ---
 
-## 📸 Screenshots
 
-> Screenshots will be added soon.
-
----
 
 ## 🔮 Future Enhancements
 
@@ -120,4 +116,4 @@ https://github.com/nikkygupta933-byte
 
 ---
 
-⭐ If you found this project useful, consider giving it a star!
+
